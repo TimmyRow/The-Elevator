@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover, viewport-fit=cover">
 <title>The Elevator</title>
 <link rel="icon" href="./lift.svg?inline">
 </head><body>
@@ -11,11 +11,11 @@
   <div id="floor"><img src="./lift.svg" alt=""><div><small id="num"></small><strong id="name"></strong></div></div>
   <div id="hearts"></div>
 </div>
-<div id="goal"><span id="objective"></span><div id="bar" hidden><i></i></div></div>
+<div id="goal"><span id="objective"></span><b id="timer" hidden></b><div id="bar" hidden><i></i></div></div>
 <div id="tools"><div class="coins"><i></i><b id="cash">0</b></div>
 <button id="sound" title="Mute sound" aria-label="Mute sound"></button>
 <button id="pause" title="Pause" aria-label="Pause"></button></div>
-<div id="cross"></div><div id="pointer" hidden></div>
+<div id="notice" role="status" hidden></div><div id="cross"></div><div id="pointer" hidden></div>
 <div id="mobile"><div id="stick"><i></i></div><button id="jump" aria-label="Jump"></button><button id="fire" aria-label="Fire"></button></div>
 <div id="cover">THE ELEVATOR</div>
 <dialog id="menu">

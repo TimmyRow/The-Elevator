@@ -2,7 +2,7 @@
 
 [Play The Elevator](https://timmyrow.github.io/The-Elevator/)
 
-Cross a collapsing sky bridge, ride through three shuffled challenge floors, and defeat the Warden. Spend coins between floors on extra health, blaster damage, or jump height. Your best completion time is stored in your browser.
+Climb 25 floors across 48 sections. Collect crystals, race collapsing bridges, dodge laser gates and fight the Warden. Spend coins on damage, max hearts and jump height. The current floor, checkpoint, inventory and best finish time are stored in this browser.
 
 ## Controls
 
@@ -16,3 +16,9 @@ Use Node.js 22.12 or newer and run `npm ci`, then `npm run dev`. The local game 
 - `npx playwright install chromium` installs the browser for testing.
 - `npm run test:browser` checks desktop and touch layouts with the dev server running.
 - `npm run build -- --outDir docs` regenerates the standalone game. GitHub Pages serves `docs/index.html` from the main branch.
+
+## CrazyGames
+
+Run `npm run build:crazygames` and zip the resulting `crazygames/index.html` at the archive root. This is a Basic Launch build: SDK v3 gameplay events are included; no ads are requested. The GitHub Pages build never loads the SDK.
+
+An optional midgame hook is gated by the build variable `VITE_CG_ADS=true` for later review, not enabled by default. It runs only when riding up after a completed floor (starting at floor 5), while the game is paused. Before Full Launch, confirm platform save requirements and test the integration in the CrazyGames developer preview.

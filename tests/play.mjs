@@ -15,6 +15,7 @@ try{
     await page.evaluate(()=>document.fonts.ready);
     const snap=async tag=>PNG.sync.read(await page.screenshot({path:'qa/'+width+'-'+tag+'.png'})).data;
     await page.waitForTimeout(2200);
+    assert.equal(await page.locator('#num').textContent(),'Floor 01');
     const initial=await snap('start');
     let colors=new Set();
     for(let i=0;i<initial.length;i+=160)colors.add(initial.readUInt32BE(i));
@@ -44,6 +45,30 @@ try{
     assert.ok(await page.locator('#menu').isVisible());
     await page.locator('#go').click();
     assert.equal(await page.locator('#menu').isVisible(),false);
+    if(mobile){
+      await page.evaluate(()=>localStorage.setItem('elevator-campaign-v2',JSON.stringify({
+        index:24,part:3,coins:100,time:504,power:4,hearts:8,boots:2
+      })));
+      await page.reload();
+      await page.waitForSelector('#cover',{state:'hidden'});
+      await page.waitForTimeout(1500);
+      assert.equal(await page.locator('#num').textContent(),'Floor 25');
+      assert.equal(await page.locator('#name').textContent(),'The Warden');
+      const center=async id=>{
+        const box=await page.locator(id).boundingBox();
+        return {x:box.x+box.width/2,y:box.y+box.height/2};
+      };
+      const stick=await center('#stick'),attack=await center('#fire');
+      const cdp=await page.context().newCDPSession(page);
+      const fingers=[{...stick,y:stick.y-32,id:1},{...attack,id:2}];
+      await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:fingers});
+      await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[fingers[0],{...attack,x:attack.x+4,id:2}]});
+      await page.waitForFunction(()=>document.querySelector('#bar i').style.transform!=='scaleX(1)',null,{timeout:14000});
+      await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+      await snap('boss');
+      await page.locator('#pause').tap();
+      assert.ok(await page.locator('#menu').isVisible());
+    }
     assert.deepEqual(errors,[]);
     console.log(width,height,'ok',colors.size,'colors,',changes,'changed samples');
     await page.close();

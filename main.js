@@ -1,16 +1,24 @@
 import './style.css';
 import R from '@dimforge/rapier3d-compat';
 import {createElement,Heart,Pause,Volume2,VolumeX,ArrowBigUp,Crosshair,Zap,ChevronsUp} from 'lucide';
-import {Floor,run,rooms,upgrades,buy,clamp,phaseAngle,angle} from './game.js';
+import {Floor,run,restore,price,upgrades,buy,clamp,phaseAngle,angle} from './game.js';
+import {floors} from './floors.js';
 import {view} from './view.js';
+import {initPlatform,gameplay,midgame} from './platform.js';
 
 const $=id=>document.getElementById(id),canvas=$('view'),menu=$('menu');
-const touch=matchMedia('(pointer:coarse)').matches;
+const touch=matchMedia('(any-pointer:coarse)').matches;
+const saveKey='elevator-campaign-v2';
+const number=()=>String(s.index+1).padStart(2,'0');
+function read(key){try{return localStorage.getItem(key)}catch{return null}}
+function save(){
+  try{localStorage.setItem(saveKey,JSON.stringify(s));return true}catch{return false}
+}
 const keys=new Set();
-let s=run(),f,v,audio,muted=false,last=0,hit=0,reset=false;
+let s=restore(read(saveKey)),f,v,audio,muted=read('elevator-muted')==='1',last=0,hit=0,reset=false;
 let moveId,lookId,lx,ly,mx=0,mz=0,fire=false,jump=false;
 const icon=(id,g)=>$(id).replaceChildren(createElement(g));
-icon('sound',Volume2);icon('pause',Pause);icon('jump',ArrowBigUp);icon('fire',Crosshair);
+icon('sound',muted?VolumeX:Volume2);icon('pause',Pause);icon('jump',ArrowBigUp);icon('fire',Crosshair);
 function startAudio(){
   if(!muted&&window.AudioContext){
     audio??=new AudioContext();
@@ -34,91 +42,117 @@ function event(type,data){
   if(type==='drop')tone(87,28,.42,0,'triangle');
   if(type==='bolt')tone(335,80,.32,0,'sawtooth',.021);
   if(type==='won'||type==='clear')[440,552,659,880].forEach((n,i)=>tone(n,n,.7,i*.09));
-  if(f.state!=='playing')openMenu();
+  if(type==='checkpoint'){save();return}
+  if(type==='clear')save();
+  if(type==='won'){try{localStorage.removeItem(saveKey)}catch{}}
+  if(type==='clear'||type==='lost'||type==='won')openMenu();
 }
 function clear(){
   keys.clear();moveId=lookId=null;mx=mz=0;fire=jump=false;
   $('stick').firstChild.style.transform='';
 }
 function enter(){
-  clear();f?.dispose();hit=0;f=new Floor(s,event);v.set(f);
-  $('num').textContent='Floor 0'+(s.index+1)+' / 05';
+  clear();f?.dispose();hit=0;f=new Floor(s,event,touch);v.set(f);
+  $('num').textContent='Floor '+number();
   $('name').textContent=f.info.name;
   $('hearts').replaceChildren(...Array.from({length:s.hearts},()=>createElement(Heart)));
-  $('bar').hidden=f.kind!=='boss';
+  $('bar').hidden=!f.spec.boss;
+  $('notice').hidden=!s.part;
+  $('notice').textContent='Checkpoint '+s.part;
   tone(890,890,.75);tone(665,665,.8,.185);
   last=performance.now();hud();v.draw(f,0);
 }
 function hud(){
   const p=f.p;
   Array.from($('hearts').children).forEach((el,i)=>el.classList.toggle('off',i>=p.hp));
-  $('cash').textContent=s.coins+f.earn;
+  const total=String(s.coins+f.earn);
+  if($('cash').textContent!==total)$('cash').textContent=total;
+  $('notice').hidden=!s.part||f.clock>2.55;
   $('hurt').style.opacity=Math.min(.63,p.immune*.84);
   $('cross').classList.toggle('hit',hit>f.clock);
-  let goal=f.info.goal;
-  if(f.kind==='hunt'||f.kind==='swarm')goal+='  '+(f.kind==='hunt'?7-f.remaining.length:5-f.remaining.length)+' / '+(f.kind==='hunt'?7:5);
-  if(f.kind==='boss'){
+  let goal=f.spec.goal;
+  if(f.spec.count||f.spec.route){
+    const total=f.spec.count||f.gems.length;
+    goal+='  '+(total-f.remaining.length)+' / '+total;
+  }
+  if(f.spec.boss){
     const e=f.enemies[0];
     $('bar').firstChild.style.transform='scaleX('+(e.hp/e.max)+')';
+    if(!e.hp&&f.gate)goal='Clear the remaining drones';
   }
-  if(!f.gate&&f.enemies.length+Number(f.kind==='hunt'))goal='Enter the exit lift';
+  if(!f.gate&&(f.enemies.length||f.spec.route||f.spec.duration))goal=f.checkpoint?'Enter the save lift':'Enter the exit lift';
+  const timer=f.limit||f.spec.duration;
+  $('timer').hidden=!timer||timer<=f.time;
+  if(timer>f.time){
+    const seconds=Math.ceil(timer-f.time);
+    $('timer').textContent=seconds+'s';
+    $('timer').classList.toggle('urgent',seconds<=5);
+  }
   if($('objective').textContent!==goal)$('objective').textContent=goal;
   const a=phaseAngle(angle(p,f.target)-p.yaw);
   $('pointer').hidden=Math.abs(a)<.64;
   $('pointer').style.transform='translateY(-100%) rotate('+a+'rad)';
 }
 function shop(){
-  $('desc').textContent=s.coins+' coins  ·  Next: '+rooms[s.order[s.index+1]].name;
+  $('desc').textContent=s.coins+' coins  ·  Next: '+floors[s.index+1].name;
   $('shop').replaceChildren(...upgrades.map((u,i)=>{
     const b=document.createElement('button'),name=document.createElement('span'),detail=document.createElement('em'),cost=document.createElement('b');
-    name.textContent=u.name;detail.textContent=u.desc;cost.textContent=u.cost+' coins';
+    name.textContent=u.name;detail.textContent=u.desc;cost.textContent=s[u.key]>=u.max?'Max':price(s,u)+' coins';
     name.append(detail);b.append(createElement([Zap,Heart,ChevronsUp][i]),name,cost);
-    b.disabled=s.coins<u.cost;
-    b.onclick=()=>{if(buy(s,i)){tone(531,1000,.24);shop()}};
+    b.disabled=s[u.key]>=u.max||s.coins<price(s,u);
+    b.onclick=()=>{if(buy(s,i)){save();tone(531,1000,.24);shop()}};
     return b;
   }));
 }
 function openMenu(){
   if(!f||menu.open)return;
-  clear();reset=false;
+  clear();reset=false;gameplay(false);
   if(document.pointerLockElement)document.exitPointerLock();
   const state=f.state;
-  $('info').textContent='Floor 0'+(s.index+1)+'  /  '+f.info.name;
+  $('info').textContent='Floor '+number()+'  /  '+f.info.name;
   $('title').textContent={playing:'The Elevator',lost:'Try again',clear:'Floor clear',won:'Rooftop reached'}[state];
-  $('desc').textContent={playing:touch?'Drag to look. Use the arrow to jump and the crosshair to fire.':f.info.goal,
-    lost:f.p.hp?'Watch for falling tiles.':'Dodge or jump over incoming fire.',
-    won:'All 5 floors  ·  '+s.time.toFixed(1)+' seconds  ·  '+s.coins+' coins'}[state]||'';
+  $('desc').textContent={playing:touch?'Drag to look. Use the arrow to jump and the crosshair to fire.':f.spec.goal,
+    lost:f.limit&&f.time>f.limit?'Time ran out.':f.p.hp?'The bridge gave way.':f.spec.goal,
+    won:'Run time: '+s.time.toFixed(1)+' seconds  ·  '+s.coins+' coins'}[state]||'';
   if(state==='won'){
     try{
-      const best=Math.min(+(localStorage.getItem('elevator-time-v1')||Infinity),s.time);
-      localStorage.setItem('elevator-time-v1',String(best));
+      const best=Math.min(+(localStorage.getItem('elevator-time-v2')||Infinity),s.time);
+      localStorage.setItem('elevator-time-v2',String(best));
       $('desc').textContent+='  ·  Best: '+best.toFixed(1)+'s';
     }catch{}
   }
   $('help').hidden=state!=='playing'||touch;
-  $('shop').hidden=state!=='clear';
+  $('shop').hidden=state!=='clear'||upgrades.every(u=>s[u.key]>=u.max);
   if(state==='clear')shop();
-  $('go').textContent={playing:'Resume',lost:'Retry floor',clear:'Ride up',won:'New run'}[state];
+  $('go').textContent={playing:'Resume',lost:s.part?'Retry checkpoint':'Retry floor',clear:'Ride up',won:'New run'}[state];
   $('reset').hidden=state==='clear'||state==='won';$('reset').textContent='Restart run';
   menu.showModal();
 }
 function resume(){
-  menu.close();canvas.focus();clear();last=performance.now();
+  menu.close();gameplay(true);canvas.focus();clear();last=performance.now();
 }
 $('pause').onclick=openMenu;
 menu.oncancel=e=>{e.preventDefault();if(f.state==='playing')resume()};
-$('go').onclick=()=>{
-  if(f.state==='clear')s.index++;
-  if(f.state==='won')s=run();
+$('go').onclick=async()=>{
+  if(f.state==='clear'){
+    // Only completed floors can trigger a break, never retries or checkpoint lifts.
+    if(import.meta.env.MODE==='crazygames'&&import.meta.env.VITE_CG_ADS==='true'&&s.index>=4){
+      menu.inert=true;
+      try{await midgame(audio)}finally{menu.inert=false}
+    }
+    s.index++;s.part=0;s.shop=false;save();
+  }
+  if(f.state==='won'){s=run();save()}
   if(f.state!=='playing')enter();
   resume();
 };
 $('reset').onclick=()=>{
   if(!reset){reset=true;$('reset').textContent='Confirm restart';return}
-  s=run();enter();resume();
+  s=run();save();enter();resume();
 };
 $('sound').onclick=()=>{
-  muted=!muted;icon('sound',muted?VolumeX:Volume2);
+  muted=!muted;try{localStorage.setItem('elevator-muted',muted?'1':'0')}catch{}
+  icon('sound',muted?VolumeX:Volume2);
   $('sound').title=muted?'Enable sound':'Mute sound';
   $('sound').setAttribute('aria-label',$('sound').title);startAudio();tone(527,835,.2);canvas.focus();
 };
@@ -130,8 +164,8 @@ window.addEventListener('keydown',e=>{
   if(['Escape','KeyP'].includes(e.code)){openMenu();return}
   if(e.code==='Space'||e.code.startsWith('Arrow'))e.preventDefault();
   startAudio();keys.add(e.code);
-  if(e.code==='Space')jump=true;
-  if(e.code==='KeyF')f.fire();
+  if(e.code==='Space'&&!e.repeat)jump=true;
+  if(e.code==='KeyF'&&!e.repeat)f.fire();
 });
 window.addEventListener('keyup',e=>keys.delete(e.code));
 window.addEventListener('blur',()=>{if(f?.active)openMenu()});
@@ -154,15 +188,16 @@ canvas.onpointerdown=e=>{
 };
 canvas.onpointermove=$('fire').onpointermove=e=>{
   if(!f||menu.open||document.pointerLockElement||lookId!==e.pointerId)return;
-  look(e.clientX-lx,e.clientY-ly,.005);lx=e.clientX;ly=e.clientY;
+  look(e.clientX-lx,(e.clientY-ly)*.76,clamp(2.55/Math.min(innerWidth,innerHeight),.003,.0056));lx=e.clientX;ly=e.clientY;
 };
 canvas.oncontextmenu=e=>e.preventDefault();
 $('fire').onpointerdown=e=>{if(!f)return;startAudio();startLook(e);fire=true;f.fire()};
 $('fire').onlostpointercapture=()=>fire=false;
 $('jump').onpointerdown=e=>{startAudio();jump=true};
 function move(e){
-  const box=$('stick').getBoundingClientRect(),x=e.clientX-box.left-55,y=e.clientY-box.top-55;
-  const m=Math.max(36,Math.hypot(x,y));mx=x/m;mz=-y/m;
+  const box=$('stick').getBoundingClientRect(),x=e.clientX-box.left-box.width/2,y=e.clientY-box.top-box.height/2;
+  const d=Math.hypot(x,y),m=Math.max(32,d);mx=d<5?0:x/m;mz=d<5?0:-y/m;
+  if(Math.abs(mx)<.16&&Math.abs(mz)>.7)mx=0;
   $('stick').firstChild.style.transform='translate('+mx*32+'px,'+(-mz*32)+'px)';
 }
 $('stick').onpointerdown=e=>{startAudio();moveId=e.pointerId;$('stick').setPointerCapture(moveId);move(e)};
@@ -172,6 +207,7 @@ function release(e){
   if(e.pointerId===lookId)lookId=null;
   if(e.pointerType!=='touch')fire=false;
 }
+$('stick').onlostpointercapture=release;
 window.addEventListener('pointerup',release);window.addEventListener('pointercancel',release);
 const down=k=>Number(keys.has(k));
 function frame(now){
@@ -184,10 +220,14 @@ function frame(now){
   if(f.clock>.61){
     for(let i=0;i<count;i++){f.tick(dt/count,input);input.jump=false}
     jump=false;
+    if(f.state==='checkpoint'){enter();return}
   }else f.clock+=dt;
   hud();v.draw(f,dt);
 }
 async function boot(){
-  await R.init();v=view(canvas);enter();$('cover').hidden=true;requestAnimationFrame(frame);
+  await Promise.all([R.init(),import.meta.env.MODE==='crazygames'&&initPlatform()]);
+  v=view(canvas);enter();$('cover').hidden=true;
+  if(s.shop){f.state='clear';openMenu()}else gameplay(true);
+  requestAnimationFrame(frame);
 }
 boot().catch(e=>{console.error(e);$('cover').textContent='WebGL 2 required'});
