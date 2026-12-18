@@ -5,7 +5,7 @@ import {floors} from './floors.js';
 
 export const upgrades=[
   {name:'Overcharge',desc:'+1 damage',cost:8,key:'power',max:4},
-  {name:'Heart cell',desc:'+1 max heart',cost:9,key:'hearts',max:8},
+  {name:'Heart cell',desc:'+1 heart and capacity',cost:9,key:'hearts',max:8},
   {name:'Long jump',desc:'+10% jump height',cost:7,key:'boots',max:2}
 ];
 export const clamp=(v,a,b)=>Math.min(b,Math.max(v,a));
@@ -13,7 +13,7 @@ export const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 export const phaseAngle=a=>Math.atan2(Math.sin(a),Math.cos(a));
 export const angle=(p,b)=>Math.atan2(b.x-p.x,p.z-b.z);
 export function run(){
-  return {index:0,part:0,power:0,hearts:4,boots:0,coins:0,time:0,split:0,shop:false};
+  return {index:0,part:0,power:0,hearts:4,hp:4,boots:0,coins:0,time:0,split:0,shop:false};
 }
 export const price=(s,u)=>u.cost+5*(s[u.key]-(u.key==='hearts'?4:0));
 export function restore(json){
@@ -24,13 +24,17 @@ export function restore(json){
     if(upgrades.some(u=>!Number.isInteger(s[u.key])||s[u.key]<0||s[u.key]>u.max))return run();
     // A pre-record save mid-floor has no trustworthy first split.
     const split=Number.isFinite(s.split)&&s.split>=0&&s.split<=s.time?s.split:(s.part||s.shop?null:0);
-    return {...s,split,shop:!!s.shop&&s.index<floors.length-1};
+    // Older saves recorded only the maximum number of hearts.
+    const hp=Number.isInteger(s.hp)?clamp(s.hp,1,s.hearts):s.hearts;
+    return {...s,hp,split,shop:!!s.shop&&s.index<floors.length-1};
   }catch{return run()}
 }
 export function buy(s,i){
   const u=upgrades[i];
   if(!u||s[u.key]>=u.max||s.coins<price(s,u))return false;
-  s.coins-=price(s,u);s[u.key]++;return true;
+  s.coins-=price(s,u);s[u.key]++;
+  if(u.key==='hearts')s.hp++;
+  return true;
 }
 export class Floor{
   constructor(s,emit=()=>{},touch=false){
@@ -42,7 +46,7 @@ export class Floor{
     this.limit=spec.limit?(touch?spec.limit*1.21:spec.limit):0;
     this.waveIn=2.7;this.stormIn=1.3;this.buffer=0;
 
-    this.p={x:0,y:0,z:3.65,yaw:0,pitch:spec.count||spec.boss?-.04:-.18,hp:s.hearts,ground:.1,cool:0,kick:0,immune:0,step:0};
+    this.p={x:0,y:0,z:3.65,yaw:0,pitch:spec.count||spec.boss?-.04:-.18,hp:s.hp,ground:.1,cool:0,kick:0,immune:0,step:0};
     this.state='playing';this.time=0;this.clock=0;this.active=false;this.earn=0;
     this.tiles=[];this.gems=[];this.enemies=[];this.beams=[];this.shots=[];this.walls=[];this.waves=[];
     if(spec.game){
@@ -157,6 +161,7 @@ export class Floor{
   finish(state){
     if(this.state!=='playing')return;
     if(state==='clear'){
+      this.s.hp=this.p.hp;
       if(this.s.split!=null)this.s.split+=this.time;
       this.s.coins+=this.earn;this.s.time+=this.time;this.earn=0;
       if(this.checkpoint){this.s.part++;state='checkpoint'}

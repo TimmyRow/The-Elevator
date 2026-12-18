@@ -4,7 +4,7 @@
 
 [Start the Skyline chapter at floor 26](https://timmyrow.github.io/The-Elevator/?chapter=2) with a separate save.
 
-Climb 50 floors. Collect crystals, race collapsing bridges, dodge laser gates and fight the Warden. First-person courses alternate with arcade challenges, from stacking a skyscraper and slipping past guards to steering a lunar lander. Beyond the Warden, solve mirrored mazes, catch lightning on camera and launch a rocket in a five-stage finale. Spend coins on damage, max hearts and jump height. The current floor, checkpoint, inventory, best finish time and personal bests for each floor are stored in this browser. Floor times add together the successful sections, excluding pauses and failed attempts. After clearing a floor, pause and select Replay a floor to try for a better time without affecting campaign progress or coins.
+Climb 50 floors. Collect crystals, race collapsing bridges, dodge laser gates and fight the Warden. First-person courses alternate with arcade challenges, from stacking a skyscraper and slipping past guards to steering a lunar lander. Beyond the Warden, solve mirrored mazes, catch lightning on camera and launch a rocket in a five-stage finale. Hearts carry over between floors and checkpoints. Retrying restores only the health you entered that section with. A Heart Cell adds one current and one maximum heart. Spend coins on Heart Cells, damage or jump height. The current floor, checkpoint, inventory, best finish time and personal bests for each floor are stored in this browser. Floor times add together the successful sections, excluding pauses and failed attempts. After clearing a floor, pause and select Replay a floor to try for a better time without affecting campaign progress or coins.
 
 ## Controls
 

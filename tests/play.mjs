@@ -87,12 +87,14 @@ try{
     }
     await page.goto(url);
     await page.evaluate(()=>localStorage.setItem('elevator-campaign-v2',JSON.stringify({
-      index:15,part:0,coins:30,split:0,time:210,power:0,hearts:4,boots:0
+      index:15,part:0,hp:2,coins:30,split:0,time:210,power:0,hearts:4,boots:0
     })));
     await page.reload();await page.waitForSelector('#cover',{state:'hidden'});
     await page.waitForTimeout(350);
     assert.equal(await page.locator('#name').textContent(),'Ice Palace');
     assert.ok(await page.locator('#stick').isHidden());
+    const health=()=>page.locator('#hearts svg:not(.off)').count();
+    assert.equal(await health(),2);
     const ice=await snap('ice');
     const pad=width<=760?174:height<=510?89:123;
     const size=Math.min(width/11.8,(height-pad-6)/9.9);
@@ -102,9 +104,11 @@ try{
       await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done()))));
     }
     await page.waitForFunction(()=>JSON.parse(localStorage.getItem('elevator-campaign-v2')).part===1,null,{timeout:6500});
+    assert.equal(await health(),2);
     const checkpoint=await snap('ice-checkpoint');
     await page.reload();await page.waitForSelector('#cover',{state:'hidden'});
     assert.equal(await page.locator('#cash').textContent(),'35');
+    assert.equal(await health(),2);
     assert.ok(checkpoint.some((v,i)=>Math.abs(v-ice[i])>30));
     await page.locator('#pause').click();
     await page.locator('#retry').click();
@@ -124,6 +128,7 @@ try{
     await page.locator('#go').click();
     await page.waitForSelector('#lift',{state:'hidden'});
     assert.equal(await page.locator('#num').textContent(),'Floor 17');
+    assert.equal(await health(),2);
     const saved=()=>page.evaluate(()=>localStorage.getItem('elevator-campaign-v2'));
     const before=await saved();
     await page.locator('#pause').click();
@@ -132,6 +137,7 @@ try{
     await snap('replays');
     await page.locator('#stops button').first().click();
     assert.equal(await page.locator('#num').textContent(),'Replay 16');
+    assert.equal(await health(),4);
     for(const key of ['Right','Up','Right','Up']){
       await page.keyboard.press('Arrow'+key);
       await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done()))));
@@ -140,6 +146,7 @@ try{
     assert.ok(await page.locator('#shop').isHidden());
     await page.locator('#leave').click();
     assert.equal(await page.locator('#num').textContent(),'Floor 17');
+    assert.equal(await health(),2);
     assert.equal(await page.locator('#cash').textContent(),'40');
     assert.equal(await saved(),before);
     assert.deepEqual(errors,[]);

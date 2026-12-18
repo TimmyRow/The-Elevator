@@ -25,9 +25,16 @@ function playTrial(f,jump){
     tick(f,{fire:true});
     return true;
   }
-  if(t.mode==='signal'&&t.phase!=='go'){tick(f);return true}
+  if(t.mode==='signal'&&t.phase!=='go'){
+    // Finish crossing a laser during amber instead of waiting on the beam.
+    const crossing=t.phase==='wait'&&f.beams.some(b=>Math.abs(p.z-b.z)<.5);
+    tick(f,{z:crossing?1:0});return true;
+  }
   if(['doors','memory','hoops','charge'].includes(t.mode)){
     const aim=t.next;
+    if(t.mode==='charge'){
+      jump=f.beams.some(b=>(p.z-b.z)*(aim.z-b.z)<0&&Math.abs(p.z-b.z)<2.15);
+    }
     if(aim.high&&p.z-aim.z<2.55)jump=true;
     p.yaw=angle(p,aim);
     tick(f,{z:1,jump});
@@ -42,13 +49,14 @@ function playTrial(f,jump){
     return true;
   }
   if(t.mode==='spin'){
-    // Predict the sweep ahead of the player, including arms behind the hub.
+    // Approach off-center and jump about one jump-apex ahead of the sweep.
+    const lane=1.5,lead=.36;
     jump=t.points.some((o,i)=>{
-      const rotation=o.rotation+(i%2?1:-1)*(f.spec.fast?2.2:1.38)*.18;
-      const dz=p.z-o.z-6.6*.18;
-      return Math.abs(dz)<5.82&&Math.abs(dz*Math.cos(rotation))<.53;
+      const rotation=o.rotation+(i%2?1:-1)*(f.spec.fast?2.2:1.38)*lead;
+      const dz=p.z-o.z-6.6*lead;
+      return Math.abs(dz)<5.82&&Math.abs(p.x*Math.sin(rotation)+dz*Math.cos(rotation))<.53;
     });
-    tick(f,{z:1,jump});
+    tick(f,{x:Math.max(-1,Math.min(1,lane-p.x)),z:1,jump});
     return true;
   }
   return false;
@@ -239,4 +247,36 @@ test('High Rise trims overhangs but preserves the entire block on a perfect land
   assert.equal(r.streak,0);assert.equal(r.tower.at(-1).trim.delta,delta);
   assert.equal(r.tower.at(-1).w,r.tower[0].w-Math.abs(delta));
   f.dispose();
+});
+
+test('remaining hearts carry through checkpoints, the shop, new floors and reloads',()=>{
+  const s={...run(),index:15,coins:9};
+  const first=new Floor(s);
+  first.hurt();play(first);
+  assert.equal(first.state,'checkpoint');
+  const next=new Floor(restore(JSON.stringify(s)));
+  assert.equal(next.p.hp,3);
+  next.hurt();play(next);
+  assert.equal(next.state,'clear');
+  const shop=restore(JSON.stringify(next.s));
+  assert.equal(shop.hp,2);
+  assert.ok(buy(shop,1));
+  assert.equal(shop.hearts,5);assert.equal(shop.hp,3);
+  shop.index++;shop.part=0;shop.shop=false;
+  const floor=new Floor(restore(JSON.stringify(shop)));
+  assert.equal(floor.p.hp,3);
+  floor.dispose();next.dispose();first.dispose();
+});
+test('losing the last heart retries at entry health, and old saves keep upgrades',()=>{
+  const legacy={...run(),index:15,part:1,hearts:6};
+  delete legacy.hp;
+  const s=restore(JSON.stringify(legacy));
+  assert.equal(s.hp,6);
+  s.hp=1;
+  const attempt=new Floor(s);attempt.hurt();
+  assert.equal(attempt.state,'lost');
+  assert.equal(new Floor(s).p.hp,1);
+  assert.equal(restore(JSON.stringify({...s,hp:0})).hp,1);
+  assert.equal(restore(JSON.stringify({...s,hp:99})).hp,6);
+  assert.equal(run().hp,4);
 });

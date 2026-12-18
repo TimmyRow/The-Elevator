@@ -203,7 +203,7 @@ function offered(u){
   return (s.index<24||u.key!=='power')&&s[u.key]<u.max&&s.coins>=price(s,u);
 }
 function shop(){
-  $('desc').textContent=s.coins+' coins  ·  Next: '+floors[s.index+1].name;
+  $('desc').textContent=s.hp+'/'+s.hearts+' hearts  ·  '+s.coins+' coins  ·  Next: '+floors[s.index+1].name;
   $('shop').hidden=!upgrades.some(offered);
   $('cash').textContent=s.coins;
   $('shop').replaceChildren(...upgrades.map((u,i)=>{
@@ -268,7 +268,7 @@ function replay(index){
     pausedRun={s,f};
     f=null;
   }
-  s={...run(),index,power:pausedRun.s.power,hearts:pausedRun.s.hearts,boots:pausedRun.s.boots};
+  s={...run(),index,power:pausedRun.s.power,hearts:pausedRun.s.hearts,hp:pausedRun.s.hearts,boots:pausedRun.s.boots};
   enter();resume();
 }
 $('leave').onclick=()=>{
