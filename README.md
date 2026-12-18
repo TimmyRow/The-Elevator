@@ -4,11 +4,11 @@
 
 [Start the Skyline chapter at floor 26](https://timmyrow.github.io/The-Elevator/?chapter=2) with a separate save.
 
-Climb 50 floors. Collect crystals, race collapsing bridges, dodge laser gates and fight the Warden. Beyond the Warden, solve logic doors, memorize routes, outrun a boulder and play target games. Spend coins on damage, max hearts and jump height. The current floor, checkpoint, inventory and best finish time are stored in this browser.
+Climb 50 floors. Collect crystals, race collapsing bridges, dodge laser gates and fight the Warden. First-person courses alternate with arcade challenges, from stacking a skyscraper and slipping past guards to steering a lunar lander. Beyond the Warden, solve mirrored mazes, catch lightning on camera and launch a rocket in a five-stage finale. Spend coins on damage, max hearts and jump height. The current floor, checkpoint, inventory and best finish time are stored in this browser.
 
 ## Controls
 
-Move with WASD, look with the mouse or arrow keys, jump with Space, and fire with left click or F. Press P to pause. Touchscreens have a movement stick and jump and fire buttons. Drag to look around.
+Move with WASD, look with the mouse or arrow keys, jump with Space, and fire with left click or F. Press P to pause. Touchscreens have a movement stick and jump and fire buttons. Drag to look around. On arcade floors, tap or drag directly on the scene. Arrow keys also work on movement boards, and Space works for timing challenges. Pause to retry the current challenge without restarting the run.
 
 ## Development
 

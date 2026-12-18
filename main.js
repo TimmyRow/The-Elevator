@@ -27,6 +27,7 @@ function save(){
 }
 const keys=new Set();
 let s=initialRun(),f,v,audio,muted=read('elevator-muted')==='1',last=0,hit=0,reset=false;
+let pointer={},direction;
 let moveId,lookId,lx,ly,mx=0,mz=0,fire=false,jump=false;
 const icon=(id,g)=>$(id).replaceChildren(createElement(g));
 icon('sound',muted?VolumeX:Volume2);icon('pause',Pause);icon('jump',ArrowBigUp);icon('fire',Crosshair);
@@ -45,6 +46,10 @@ function tone(start,end,time,delay=0,type='sine',level=.062){
 }
 function event(type,data){
   v.effect(type,data);
+  if(type.startsWith('note')){
+    const pitch=[330,415,494,659][Number(type.at(-1))];
+    tone(pitch,pitch,.64,0,'triangle',.18);
+  }
   if(type==='tick')tone(550,720,.19);
   if(type==='fire')tone(760,61,.24,0,'triangle',.116);
   if(type==='hit'||type==='pop'){hit=f.clock+.14;tone(180,23,.37,0,'triangle',.18)}
@@ -60,11 +65,14 @@ function event(type,data){
   if(type==='clear'||type==='lost'||type==='won')openMenu();
 }
 function clear(){
+  pointer={};direction=undefined;
   keys.clear();moveId=lookId=null;mx=mz=0;fire=jump=false;
   $('stick').firstChild.style.transform='';
 }
 function enter(){
   clear();f?.dispose();hit=0;f=new Floor(s,event,touch);v.set(f);
+  $('mobile').hidden=!!f.ride;
+  document.body.classList.toggle('ride',!!f.ride);
   $('num').textContent='Floor '+number();
   $('name').textContent=f.info.name;
   $('fire').hidden=$('cross').hidden=!f.armed;
@@ -85,6 +93,16 @@ function hud(){
   $('notice').hidden=!s.part||f.clock>2.55;
   $('hurt').style.opacity=Math.min(.63,p.immune*.84);
   $('cross').classList.toggle('hit',hit>f.clock);
+  if(f.ride){
+    const r=f.ride,cue=$('cue');
+    $('pointer').hidden=$('timer').hidden=$('notice').hidden=true;
+    const msg=f.active?r.cue:(s.part?'Checkpoint '+s.part+'  ·  ':'')+r.hint;
+    cue.hidden=!msg;cue.lastChild.hidden=true;
+    cue.dataset.phase=f.active?'play':'wait';
+    if(cue.firstChild.textContent!==msg)cue.firstChild.textContent=msg;
+    if($('objective').textContent!==r.goal)$('objective').textContent=r.goal;
+    return;
+  }
   let goal=f.spec.goal;
   if(f.spec.count||f.spec.route){
     const total=f.spec.count||f.gems.length;
@@ -142,7 +160,7 @@ function openMenu(){
   const state=f.state;
   $('info').textContent='Floor '+number()+'  /  '+f.info.name;
   $('title').textContent={playing:'The Elevator',lost:'Try again',clear:'Floor clear',won:'Rooftop reached'}[state];
-  $('desc').textContent={playing:touch&&f.armed?'Drag to look. Hold the crosshair to fire.':f.spec.goal,
+  $('desc').textContent={playing:f.ride?f.ride.hint:touch&&f.armed?'Drag to look. Hold the crosshair to fire.':f.spec.goal,
     lost:f.reason||(f.limit&&f.time>f.limit?'Time ran out.':f.p.hp?'The bridge gave way.':f.spec.goal),
     won:'Run time: '+s.time.toFixed(1)+' seconds  ·  '+s.coins+' coins'}[state]||'';
   if(state==='won'){
@@ -152,7 +170,9 @@ function openMenu(){
       $('desc').textContent+='  ·  Best: '+best.toFixed(1)+'s';
     }catch{}
   }
-  $('help').hidden=state!=='playing'||touch;
+  $('retry').hidden=!f.ride||state!=='playing';
+  $('retry').textContent=s.part?'Retry checkpoint':'Retry floor';
+  $('help').hidden=!!f.ride||state!=='playing'||touch;
   $('shop').hidden=state!=='clear'||upgrades.every(u=>!offered(u)||s[u.key]>=u.max);
   if(state==='clear')shop();
   $('go').textContent={playing:'Resume',lost:s.part?'Retry checkpoint':'Retry floor',clear:'Ride up',won:'New run'}[state];
@@ -177,6 +197,7 @@ $('go').onclick=async()=>{
   if(f.state!=='playing')enter();
   resume();
 };
+$('retry').onclick=()=>{enter();resume()};
 $('reset').onclick=()=>{
   if(!reset){reset=true;$('reset').textContent='Confirm restart';return}
   s=start();save();enter();resume();
@@ -195,6 +216,13 @@ window.addEventListener('keydown',e=>{
   if(['Escape','KeyP'].includes(e.code)){openMenu();return}
   if(e.code==='Space'||e.code.startsWith('Arrow'))e.preventDefault();
   startAudio();keys.add(e.code);
+  if(f.ride){
+    if(!e.repeat){
+      direction={ArrowUp:-5,ArrowDown:5,ArrowRight:1,ArrowLeft:-1,KeyW:-5,KeyS:5,KeyA:-1,KeyD:1}[e.code]??direction;
+      if(e.code==='Space')pointer={...pointer,tap:true};
+    }
+    return;
+  }
   if(e.code==='Space'&&!e.repeat)jump=true;
   if(e.code==='KeyF'&&!e.repeat)f.fire();
 });
@@ -211,6 +239,13 @@ function startLook(e){
 canvas.onpointerdown=e=>{
   if(!f||menu.open)return;
   startAudio();
+  if(f.ride){
+    if(lookId==null&&e.button===0){
+      startLook(e);
+      pointer={...v.point(e.clientX,e.clientY),down:true,tap:true};
+    }
+    return;
+  }
   if(e.pointerType==='touch'){if(lookId==null)startLook(e);return}
   if(!document.pointerLockElement){
     startLook(e);try{canvas.requestPointerLock?.()?.catch(()=>{})}catch{}
@@ -219,6 +254,7 @@ canvas.onpointerdown=e=>{
 };
 canvas.onpointermove=$('fire').onpointermove=e=>{
   if(!f||menu.open||document.pointerLockElement||lookId!==e.pointerId)return;
+  if(f.ride){Object.assign(pointer,v.point(e.clientX,e.clientY));return}
   look(e.clientX-lx,(e.clientY-ly)*.76,clamp(2.55/Math.min(innerWidth,innerHeight),.003,.0056));lx=e.clientX;ly=e.clientY;
 };
 canvas.oncontextmenu=e=>e.preventDefault();
@@ -235,16 +271,28 @@ $('stick').onpointerdown=e=>{startAudio();moveId=e.pointerId;$('stick').setPoint
 $('stick').onpointermove=e=>{if(e.pointerId===moveId)move(e)};
 function release(e){
   if(e.pointerId===moveId){mx=mz=0;moveId=null;$('stick').firstChild.style.transform=''}
-  if(e.pointerId===lookId)lookId=null;
+  if(e.pointerId===lookId){lookId=null;pointer.down=false}
   if(e.pointerType!=='touch')fire=false;
 }
-$('stick').onlostpointercapture=release;
+$('stick').onlostpointercapture=canvas.onlostpointercapture=release;
 window.addEventListener('pointerup',release);window.addEventListener('pointercancel',release);
 const down=k=>Number(keys.has(k));
 function frame(now){
   requestAnimationFrame(frame);
   const dt=clamp((now-last)/1000,0,.095);last=now;
   if(menu.open||dt<=0)return;
+  if(f.ride){
+    const count=Math.ceil(dt*60);
+    const input={...pointer,direction,hold:keys.has('Space'),
+      axisX:down('ArrowRight')+down('KeyD')-down('ArrowLeft')-down('KeyA'),
+      axisY:down('ArrowUp')+down('KeyW')-down('ArrowDown')-down('KeyS')};
+    direction=undefined;pointer.tap=false;
+    for(let i=0;i<count;i++){
+      f.tick(dt/count,input);input.tap=false;input.direction=undefined;
+    }
+    if(f.state==='checkpoint'){enter();return}
+    hud();v.draw(f,dt);return;
+  }
   look(down('ArrowRight')-down('ArrowLeft'),down('ArrowDown')-down('ArrowUp'),dt*1.86);
   const input={x:mx+down('KeyD')-down('KeyA'),z:mz+down('KeyW')-down('KeyS'),jump,fire:f.armed&&(fire||keys.has('KeyF'))};
   const count=Math.ceil(dt*60);

@@ -151,3 +151,15 @@ p{margin:12px 0;color:#e8faff}
   #mobile #fire[hidden],#mobile #jump[hidden]{display:none}
   #mobile:has(#jump[hidden]) #fire{bottom:calc(33px + env(safe-area-inset-bottom));right:max(28px,env(safe-area-inset-right));height:82px;width:82px}
 }
+
+.ride #view{cursor:pointer}
+#retry{display:block;margin:10px auto 0;padding:6px 18px;border-radius:6px}
+.ride #goal{max-width:calc(100% - 32px);padding-inline:24px}
+@media(min-width:761px){.ride #goal{max-width:43%}}
+@media(max-height:510px) and (max-width:760px){
+  .ride #goal{top:60px;padding:2px 12px;font-size:15px}
+  .ride #cue{top:85px;font-size:15px}
+}
+
+.ride #cue{max-width:calc(100% - 20px);width:max-content;white-space:normal}
+@media(max-width:405px){.ride #cue{font-size:16px;padding:6px 10px}}

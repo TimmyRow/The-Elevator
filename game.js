@@ -1,4 +1,5 @@
 import R from '@dimforge/rapier3d-compat';
+import {Ride} from './rides.js';
 import {Trial} from './trials.js';
 import {floors} from './floors.js';
 
@@ -38,10 +39,15 @@ export class Floor{
     this.checkpoint=s.part+1<this.info.parts.length;
     this.limit=spec.limit?(touch?spec.limit*1.21:spec.limit):0;
     this.waveIn=2.7;this.stormIn=1.3;this.buffer=0;
-    this.world=new R.World({x:0,y:spec.float?-15:-24,z:0});
+
     this.p={x:0,y:0,z:3.65,yaw:0,pitch:spec.count||spec.boss?-.04:-.18,hp:s.hearts,ground:.1,cool:0,kick:0,immune:0,step:0};
     this.state='playing';this.time=0;this.clock=0;this.active=false;this.earn=0;
     this.tiles=[];this.gems=[];this.enemies=[];this.beams=[];this.shots=[];this.walls=[];this.waves=[];
+    if(spec.game){
+      this.ride=new Ride(this);
+      return;
+    }
+    this.world=new R.World({x:0,y:spec.float?-15:-24,z:0});
     const L=this.length;
     for(const z of [3,-L-3]){
       this.block(0,-.32,z,6,.64,6);
@@ -187,6 +193,12 @@ export class Floor{
   tick(dt,input){
     if(this.state!=='playing')return;
     this.clock+=dt;
+    if(this.ride){
+      if(this.active)this.time+=dt;
+      this.p.immune=Math.max(0,this.p.immune-dt);
+      this.ride.tick(dt,input);
+      return;
+    }
     const p=this.p;
     if(input.x||input.z||input.jump||input.fire)this.active=true;
     if(!this.active)return;
@@ -253,5 +265,5 @@ export class Floor{
     });
     if(!this.gate&&p.z< -this.length-1.45)this.finish('clear');
   }
-  dispose(){this.world.free()}
+  dispose(){this.world?.free()}
 }

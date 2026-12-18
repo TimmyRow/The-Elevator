@@ -1,3 +1,4 @@
+import {playRide} from './rides.js';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import R from '@dimforge/rapier3d-compat';
@@ -55,6 +56,7 @@ function playTrial(f,jump){
 
 // Drive normal controls at 60 Hz. No teleporting, damage overrides or timer resets.
 function play(f){
+  if(f.ride)return playRide(f);
   let tile=0;
   const p=f.p;
   for(let j=0;j<60*90&&f.state==='playing';j++){
@@ -132,10 +134,10 @@ test('shop upgrades apply once and have limits',()=>{
   s.coins=200;for(let i=0;i<10;i++)buy(s,0);assert.equal(s.power,4);
 });
 test('checkpoint survives timeout, retry and reload; invalid saves ignored',()=>{
-  const s={...run(),index:15,part:1,coins:3};
+  const s={...run(),index:26,part:1,coins:3};
   const f=new Floor(s);
   tick(f,{z:1});
-  for(let i=0;i<1000;i++)tick(f);
+  for(let i=0;i<1600;i++)tick(f);
   assert.equal(f.state,'lost');f.dispose();
   const retry=new Floor(restore(JSON.stringify(s)));
   assert.equal(retry.s.part,1);assert.equal(retry.s.coins,3);assert.equal(retry.time,0);retry.dispose();
@@ -152,12 +154,12 @@ test('wrong door cannot be bypassed with a jump',()=>{
   for(let j=0;j<300&&f.state==='playing';j++)tick(f,{z:1,jump:true});
   assert.equal(f.state,'lost');assert.match(f.reason,/doorway/);f.dispose();
 });
-test('decoys cost a strike and cannot score points',()=>{
-  const f=new Floor({...run(),index:39}),p=f.p;
-  const o=f.trial.points.find(o=>o.decoy);
-  p.yaw=angle(p,o);p.pitch=Math.atan2(o.y-1.72,dist(p,o));
-  for(let j=0;j<90;j++)tick(f,{fire:true});
-  assert.equal(f.state,'lost');assert.equal(f.earn,0);assert.equal(f.trial.misses,3);
+test('timed rides wait for input and save only on success',()=>{
+  const s={...run(),index:48},f=new Floor(s);
+  for(let i=0;i<900;i++)tick(f);
+  assert.equal(f.ride.time,0);assert.equal(f.p.hp,4);
+  for(let i=0;i<900;i++)tick(f,{tap:i===0});
+  assert.equal(f.state,'lost');assert.equal(s.part,0);assert.equal(s.coins,0);
   f.dispose();
 });
 test('the alternate chapter is beatable on touch with no shop upgrades',()=>{

@@ -85,6 +85,30 @@ try{
       await page.waitForFunction(()=>document.getElementById('cash').textContent==='10',null,{timeout:9000});
       assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('elevator-campaign-v2')).index),24);
     }
+    await page.goto(url);
+    await page.evaluate(()=>localStorage.setItem('elevator-campaign-v2',JSON.stringify({
+      index:15,part:0,coins:30,time:210,power:0,hearts:4,boots:0
+    })));
+    await page.reload();await page.waitForSelector('#cover',{state:'hidden'});
+    await page.waitForTimeout(350);
+    assert.equal(await page.locator('#name').textContent(),'Ice Palace');
+    assert.ok(await page.locator('#stick').isHidden());
+    const ice=await snap('ice');
+    const pad=width<=760?174:height<=510?89:123;
+    const size=Math.min(width/11.8,(height-pad-6)/9.9);
+    for(const [x,y] of [[0,-3.22],[0,0],[3.22,0],[3.22,3.22]]){
+      const px=width/2+x*size,py=(height+pad)/2-y*size;
+      if(mobile)await page.touchscreen.tap(px,py);else await page.mouse.click(px,py);
+      await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done()))));
+    }
+    await page.waitForFunction(()=>JSON.parse(localStorage.getItem('elevator-campaign-v2')).part===1,null,{timeout:6500});
+    const checkpoint=await snap('ice-checkpoint');
+    await page.reload();await page.waitForSelector('#cover',{state:'hidden'});
+    assert.equal(await page.locator('#cash').textContent(),'35');
+    assert.ok(checkpoint.some((v,i)=>Math.abs(v-ice[i])>30));
+    await page.locator('#pause').click();
+    await page.locator('#retry').click();
+    assert.equal(await page.locator('#num').textContent(),'Floor 16');
     assert.deepEqual(errors,[]);
     console.log(width,height,'ok',colors.size,'colors,',changes,'changed samples');
     await page.close();

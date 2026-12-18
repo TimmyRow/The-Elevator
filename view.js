@@ -1,3 +1,4 @@
+import {rideView} from './ride-view.js';
 import * as T from 'three';
 import {Art,group,rng,dispose} from './art.js';
 import {arcade} from './arcade.js';
@@ -383,11 +384,13 @@ export function view(canvas){
   resize();window.addEventListener('resize',resize);
   let world;
   return {
-    set(f){world?.dispose();world=stage(f)},
-    effect(...args){world.effect(...args)},
+    set(f){world?.dispose();world=f.ride?rideView(f):stage(f)},
+    point(x,y){return world.point(x,y)},
+    effect(...args){world.effect?.(...args)},
     draw(f,dt){
       slow=dt>.04?slow+1:Math.max(0,slow-1);
       if(slow>28&&quality>.74){quality-=.14;slow=0;resize()}
+      if(f.ride){world.draw(renderer);return}
       world.update(camera,dt);
       renderer.clear();renderer.render(world.scene,camera);if(f.armed)drawGun(renderer,f.p,f.clock);
     }
