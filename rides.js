@@ -18,7 +18,7 @@ const hints={
   fuel:'Tap a source, then a destination',balance:'Hold left or right to stabilize',
   countdown:'Tap to start a five-second count',debris:'Drag to dodge',
   shutter:'Tap to ready the camera',stack:'Tap to drop',paint:'Step on a nearby tile',catch:'Drag the basket',beat:'Tap with the beat',
-  twins:'Move the gold sun',flap:'Tap to rise',sneak:'Gold marks the next patrol',
+  twins:'Swipe or tap to move the gold sun',flap:'Tap to rise',sneak:'Gold marks the next patrol',
   cups:'Tap to start',links:'Tap to rotate',slide:'Tap a direction',lights:'Tap to flip a cross',
   traffic:'Tap to step',lander:'Hold to lift and steer',pairs:'Tap two tags',ski:'Drag to steer',
   curl:'Tap in the gold zone',lock:'Tap to stop',pop:'Tap the bloom',sum:'Tap to add or remove',
@@ -104,10 +104,7 @@ export class Ride{
   }
   tick(dt,a){
     const m=this.mode,k=this.round;
-    if(!this.f.active){
-      this.f.active=!!(a.tap||a.down||a.hold||a.direction||a.axisX||a.axisY);
-      if(!this.f.active&&!['stack','lock','curl'].includes(m))return;
-    }
+    if(!this.f.active&&!['stack','lock','curl'].includes(m))return;
     this.time+=dt;this.delay=Math.max(0,this.delay-dt);
     const t=this.time;
     if(this.grid)return gridTick(this,dt,a);

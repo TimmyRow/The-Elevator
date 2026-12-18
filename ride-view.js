@@ -142,13 +142,22 @@ export function rideView(f){
         for(const s of [-1,1])line(x-.47,y-.47*s,x+.47,y+.47*s,.91,.14,yellow);
       }
       if(r.gem===i)mesh(gem,teal,x,y,.7,.59,.65,.48,f.clock);
-      if(m==='twins'&&r.player===r.twin&&i===r.player){
-        dot(x-.24,y,.42,.38,gold);dot(x+.24,y,.58,.38,blue);
-      }else if(m==='twins'&&(i===r.player||i===r.twin)){
-        const c=i===r.player?gold:blue;
-        dot(x,y,.42,.44,c);
-        range(8,j=>{const a=j*pi/4+f.clock;box(x+.55*Math.cos(a),y+.55*Math.sin(a),.46,.19,.09,c,.1,a)});
-      }else if(i===r.player&&!['lights','links'].includes(m))pilot(x,y);
+      if(i===r.player&&!['twins','lights','links'].includes(m))pilot(x,y);
+    }
+    if(m==='twins'){
+      const motion=r.motion;
+      const t=motion&&!still?Math.min(1,(r.time-motion.start)/.105):1;
+      for(const [j,index] of [r.player,r.twin].entries()){
+        const [u,v]=xy(index),[a,b]=xy(motion?.from[j]??index);
+        const x=u+(a-u)*(1-t)**2,y=v+(b-v)*(1-t)**2;
+        const c=j?blue:gold;
+        if(r.player===r.twin){
+          dot(x+(j?.24:-.24),y,.42+j*.17,.38,c);
+        }else{
+          dot(x,y,.42,.44,c);
+          range(8,k=>{const a=k*pi/4+f.clock;box(x+.55*Math.cos(a),y+.55*Math.sin(a),.46,.19,.09,c,.1,a)});
+        }
+      }
     }
     for(const g of r.guards||[]){
       const y=xy(g.row*5)[1];
@@ -387,13 +396,21 @@ export function rideView(f){
       label(r.station+1,u,y,1.72,1.15);
     }
   }
+  const still=matchMedia('(prefers-reduced-motion: reduce)').matches;
   function layout(){
     const w=innerWidth,h=innerHeight;
     const pad=w<=760?h<=510?112:174:h<=510?89:123;
     unit=Math.min(w/11.8,(h-pad-6)/9.9);
     cx=w/2;cy=(h+pad)/2;
-    cam.left=-cx/unit;cam.right=cx/unit;cam.top=h/2/unit;cam.bottom=-cam.top;
-    cam.position.set(0,pad/2/unit,30);cam.updateProjectionMatrix();
+    if(m==='twins'){
+      const controls=document.getElementById('sunPad').getBoundingClientRect();
+      const wide=matchMedia('(min-aspect-ratio:5/4)').matches;
+      const right=wide?controls.left-12:w,bottom=wide?h:controls.top-10;
+      unit=Math.min(right/9.55,(bottom-pad)/9.55);
+      cx=Math.min(w/2,right-4.65*unit);cy=(pad+bottom)/2;
+    }
+    cam.left=-w/2/unit;cam.right=w/2/unit;cam.top=h/2/unit;cam.bottom=-cam.top;
+    cam.position.set((w/2-cx)/unit,(cy-h/2)/unit,30);cam.updateProjectionMatrix();
   }
   return {
     point(x,y){return {x:(x-cx)/unit,y:(cy-y)/unit}},

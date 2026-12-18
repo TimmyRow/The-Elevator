@@ -23,7 +23,7 @@ export function board(r){
   r.goals=cells.filter(i=>/[GF]/.test(layout[i]));
   r.path=[r.player];
   if(m==='twins'){
-    r.player=20;r.twin=24;r.goals=k?[4,0]:[6,4];
+    r.history=[];r.player=20;r.twin=24;r.goals=k?[4,0]:[6,4];
   }
   if(m==='lights'){
     r.lights=cells.map(()=>true);
@@ -76,6 +76,14 @@ export function gridTick(r,dt,a){
     r.sound();return;
   }
   const old=r.player;
+  if(m==='twins'&&a.undo){
+    const last=r.history.pop();
+    if(last){
+      r.motion={from:[old,r.twin],start:t};
+      [r.player,r.twin]=last;r.sound();
+    }
+    return;
+  }
   let d=a.direction;
   if(i!==undefined&&i!==old){
     const x=i%5-old%5,y=Math.floor(i/5)-Math.floor(old/5);
@@ -94,7 +102,14 @@ export function gridTick(r,dt,a){
   if(d){
     if(m==='sneak')r.moves++;
     let j=step(old,d);
-    if(m==='twins')r.twin=step(r.twin,Math.abs(d)===1?-d:d);
+    if(m==='twins'){
+      const twin=step(r.twin,Math.abs(d)===1?-d:d);
+      if(j===old&&twin===r.twin)return;
+      const from=[old,r.twin];
+      r.history.push(from);
+      r.motion={from,start:t};
+      r.twin=twin;
+    }
     if(m==='slide')while(j!==step(j,d))j=step(j,d);
     if(m==='paint'&&j!==old){
       if(r.path.at(-2)===j)r.path.pop();

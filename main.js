@@ -1,6 +1,6 @@
 import './style.css';
 import R from '@dimforge/rapier3d-compat';
-import {createElement,Heart,Pause,Volume2,VolumeX,ArrowBigUp,Crosshair,Zap,ChevronsUp} from 'lucide';
+import {createElement,ArrowUp,ArrowDown,ArrowLeft,ArrowRight,Undo2,Heart,Pause,Volume2,VolumeX,ArrowBigUp,Crosshair,Zap,ChevronsUp} from 'lucide';
 import {Floor,run,restore,price,upgrades,buy,clamp,phaseAngle,angle} from './game.js';
 import {floors} from './floors.js';
 import {view} from './view.js';
@@ -22,14 +22,55 @@ function initialRun(){
 }
 const number=()=>String(s.index+1).padStart(2,'0');
 function read(key){try{return localStorage.getItem(key)}catch{return null}}
+let pausedRun=null;
 function save(){
+  if(pausedRun)return false;
   try{localStorage.setItem(saveKey,JSON.stringify(s));return true}catch{return false}
 }
 const keys=new Set();
+const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
+const bestKey=(index=s.index)=>saveKey+'-pb-'+index;
+const seconds=ms=>(ms/1000).toFixed(2)+'s';
+function showRecord(state){
+  const finished=state==='won'||state==='clear';
+  const ms=Math.round(s.split*100)*10;
+  const best=Number(read(bestKey()));
+  const hasBest=Number.isFinite(best)&&best>0;
+  const improved=finished&&ms>0&&(!hasBest||ms<best);
+  if(improved){
+    try{localStorage.setItem(bestKey(),String(ms))}catch{}
+  }
+  $('result').hidden=!finished||!ms;
+  $('split').textContent=seconds(ms);
+  $('bestTitle').textContent=improved&&hasBest?'New best':'Best';
+  $('best').textContent=seconds(improved?ms:best);
+  $('result').classList.toggle('record',improved&&hasBest);
+}
+function openLift(){
+  if(reducedMotion.matches)return;
+  const lift=$('lift');
+  lift.querySelector('span').textContent=number();
+  lift.hidden=false;
+  lift.onanimationend=e=>{if(e.animationName==='doors')lift.hidden=true};
+  tone(95,42,.42,0,'triangle',.075);
+}
 let s=initialRun(),f,v,audio,muted=read('elevator-muted')==='1',last=0,hit=0,reset=false;
-let pointer={},direction;
+let pointer={},direction,gesture;
+const moves=[];
+const padKeys=[['north',ArrowUp,-5],['south',ArrowDown,5],['west',ArrowLeft,-1],['east',ArrowRight,1],['undo',Undo2,0]];
+for(const [id,glyph,d] of padKeys){
+  icon(id,glyph);
+  const press=()=>{
+    if(f?.ride?.mode!=='twins'||menu.open||$(id).disabled)return;
+    startAudio();moves.push(d?{direction:d}:{undo:true});
+  };
+  // A swipe can suppress the browser's next synthetic click. Use pointer
+  // events for physical presses and keep detail-zero clicks for accessibility.
+  $(id).onpointerdown=e=>{if(e.button===0)press()};
+  $(id).onclick=e=>{if(e.detail===0)press()};
+}
 let moveId,lookId,lx,ly,mx=0,mz=0,fire=false,jump=false;
-const icon=(id,g)=>$(id).replaceChildren(createElement(g));
+function icon(id,g){$(id).replaceChildren(createElement(g))}
 icon('sound',muted?VolumeX:Volume2);icon('pause',Pause);icon('jump',ArrowBigUp);icon('fire',Crosshair);
 function startAudio(){
   if(!muted&&window.AudioContext){
@@ -54,6 +95,9 @@ function event(type,data){
   if(type==='fire')tone(760,61,.24,0,'triangle',.116);
   if(type==='hit'||type==='pop'){hit=f.clock+.14;tone(180,23,.37,0,'triangle',.18)}
   if(type==='jump')tone(214,640,.21);
+  if(type==='coin'&&data&&!reducedMotion.matches){
+    $('cash').animate([{transform:'scale(1.33)',color:'#fff'},{transform:'scale(1)'}],{duration:240});
+  }
   if(type==='coin'||type==='unlock'){tone(712,820,.13);tone(1120,1318,.31,.085)}
   if(type==='hurt'||type==='lost')tone(265,39,.62,0,'triangle',.22);
   if(type==='drop')tone(87,28,.42,0,'triangle');
@@ -61,19 +105,25 @@ function event(type,data){
   if(type==='won'||type==='clear')[440,552,659,880].forEach((n,i)=>tone(n,n,.7,i*.09));
   if(type==='checkpoint'){save();return}
   if(type==='clear')save();
-  if(type==='won'){try{localStorage.setItem(saveKey,JSON.stringify(start()))}catch{}}
+  if(type==='won'&&!pausedRun){try{localStorage.setItem(saveKey,JSON.stringify(start()))}catch{}}
   if(type==='clear'||type==='lost'||type==='won')openMenu();
 }
 function clear(){
-  pointer={};direction=undefined;
+  pointer={};direction=gesture=undefined;moves.length=0;
   keys.clear();moveId=lookId=null;mx=mz=0;fire=jump=false;
   $('stick').firstChild.style.transform='';
 }
 function enter(){
-  clear();f?.dispose();hit=0;f=new Floor(s,event,touch);v.set(f);
+  $('lift').hidden=true;
+  clear();f?.dispose();f=new Floor(s,event,touch);
+  present();
+}
+function present(){
+  hit=0;v.set(f);
+  $('sunPad').hidden=f.ride?.mode!=='twins';
   $('mobile').hidden=!!f.ride;
   document.body.classList.toggle('ride',!!f.ride);
-  $('num').textContent='Floor '+number();
+  $('num').textContent=(pausedRun?'Replay ':'Floor ')+number();
   $('name').textContent=f.info.name;
   $('fire').hidden=$('cross').hidden=!f.armed;
   $('help').lastElementChild.hidden=!f.armed;
@@ -96,6 +146,7 @@ function hud(){
   if(f.ride){
     const r=f.ride,cue=$('cue');
     $('pointer').hidden=$('timer').hidden=$('notice').hidden=true;
+    if(r.mode==='twins')$('undo').disabled=!r.history.length;
     const msg=f.active?r.cue:(s.part?'Checkpoint '+s.part+'  ·  ':'')+r.hint;
     cue.hidden=!msg;cue.lastChild.hidden=true;
     cue.dataset.phase=f.active?'play':'wait';
@@ -140,15 +191,19 @@ function hud(){
   $('pointer').hidden=Math.abs(a)<.64;
   $('pointer').style.transform='translateY(-100%) rotate('+a+'rad)';
 }
-function offered(u){return s.index<24||u.key!=='power'}
+function offered(u){
+  return (s.index<24||u.key!=='power')&&s[u.key]<u.max&&s.coins>=price(s,u);
+}
 function shop(){
   $('desc').textContent=s.coins+' coins  ·  Next: '+floors[s.index+1].name;
+  $('shop').hidden=!upgrades.some(offered);
+  $('cash').textContent=s.coins;
   $('shop').replaceChildren(...upgrades.map((u,i)=>{
     const b=document.createElement('button'),name=document.createElement('span'),detail=document.createElement('em'),cost=document.createElement('b');
     name.textContent=u.name;detail.textContent=u.desc;cost.textContent=s[u.key]>=u.max?'Max':price(s,u)+' coins';
     name.append(detail);b.append(createElement([Zap,Heart,ChevronsUp][i]),name,cost);
     b.hidden=!offered(u);
-    b.disabled=s[u.key]>=u.max||s.coins<price(s,u);
+    b.disabled=!offered(u);
     b.onclick=()=>{if(buy(s,i)){save();tone(531,1000,.24);shop()}};
     return b;
   }));
@@ -158,12 +213,14 @@ function openMenu(){
   clear();reset=false;gameplay(false);
   if(document.pointerLockElement)document.exitPointerLock();
   const state=f.state;
+  showRecord(state);
+  $('lift').hidden=true;
   $('info').textContent='Floor '+number()+'  /  '+f.info.name;
   $('title').textContent={playing:'The Elevator',lost:'Try again',clear:'Floor clear',won:'Rooftop reached'}[state];
   $('desc').textContent={playing:f.ride?f.ride.hint:touch&&f.armed?'Drag to look. Hold the crosshair to fire.':f.spec.goal,
     lost:f.reason||(f.limit&&f.time>f.limit?'Time ran out.':f.p.hp?'The bridge gave way.':f.spec.goal),
     won:'Run time: '+s.time.toFixed(1)+' seconds  ·  '+s.coins+' coins'}[state]||'';
-  if(state==='won'){
+  if(state==='won'&&!pausedRun){
     try{
       const best=Math.min(+(localStorage.getItem(recordKey)||Infinity),s.time);
       localStorage.setItem(recordKey,String(best));
@@ -173,28 +230,78 @@ function openMenu(){
   $('retry').hidden=!f.ride||state!=='playing';
   $('retry').textContent=s.part?'Retry checkpoint':'Retry floor';
   $('help').hidden=!!f.ride||state!=='playing'||touch;
-  $('shop').hidden=state!=='clear'||upgrades.every(u=>!offered(u)||s[u.key]>=u.max);
-  if(state==='clear')shop();
+  $('shop').hidden=state!=='clear'||!!pausedRun;
+  if(!$('shop').hidden)shop();
+  $('leave').hidden=!pausedRun;
+  $('replays').hidden=!!pausedRun||state!=='playing'||!floors.some(cleared);
   $('go').textContent={playing:'Resume',lost:s.part?'Retry checkpoint':'Retry floor',clear:'Ride up',won:'New run'}[state];
   $('reset').hidden=state==='clear'||state==='won';$('reset').textContent='Restart run';
+  if(pausedRun){
+    $('reset').hidden=true;
+    $('info').textContent='Replay '+number()+'  /  '+f.info.name;
+    if(state==='clear'||state==='won'){
+      $('title').textContent='Floor clear';
+      $('desc').textContent='';
+      $('go').textContent='Play again';
+    }
+  }
   menu.showModal();
+  $('go').focus({preventScroll:true});
 }
 function resume(){
   menu.close();gameplay(true);canvas.focus();clear();last=performance.now();
 }
+// Keep the campaign simulation intact. Only the renderer switches stages.
+function cleared(_,index){
+  return index>=(encore?25:0)&&(index<s.index||Number(read(bestKey(index)))>0);
+}
+function replay(index){
+  if(!pausedRun){
+    pausedRun={s,f};
+    f=null;
+  }
+  s={...run(),index,power:pausedRun.s.power,hearts:pausedRun.s.hearts,boots:pausedRun.s.boots};
+  enter();resume();
+}
+$('leave').onclick=()=>{
+  f.dispose();
+  ({s,f}=pausedRun);pausedRun=null;
+  present();resume();
+};
+$('replays').onclick=()=>{
+  const list=$('stops');
+  list.replaceChildren();
+  floors.forEach((floor,index)=>{
+    if(!cleared(floor,index))return;
+    const b=document.createElement('button'),n=document.createElement('b'),time=document.createElement('span');
+    const best=Number(read(bestKey(index)));
+    n.textContent=String(index+1).padStart(2,'0');
+    time.textContent=best>0?seconds(best):'';
+    b.append(n,floor.name,time);
+    b.onclick=()=>{$('directory').close();replay(index)};
+    list.prepend(b);
+  });
+  $('directory').showModal();list.scrollTop=0;
+};
+$('back').onclick=()=>$('directory').close();
 $('pause').onclick=openMenu;
 menu.oncancel=e=>{e.preventDefault();if(f.state==='playing')resume()};
 $('go').onclick=async()=>{
-  if(f.state==='clear'){
+  if(pausedRun&&(f.state==='clear'||f.state==='won')){
+    replay(s.index);return;
+  }
+  const ascending=f.state==='clear';
+  if(ascending){
     // Only completed floors can trigger a break, never retries or checkpoint lifts.
     if(import.meta.env.MODE==='crazygames'&&import.meta.env.VITE_CG_ADS==='true'&&s.index>=4){
       menu.inert=true;
       try{await midgame(audio)}finally{menu.inert=false}
     }
-    s.index++;s.part=0;s.shop=false;save();
+    s.index++;s.part=0;s.split=0;s.shop=false;save();
   }
   if(f.state==='won'){s=start();save()}
   if(f.state!=='playing')enter();
+  if(ascending)openLift();
   resume();
 };
 $('retry').onclick=()=>{enter();resume()};
@@ -219,7 +326,11 @@ window.addEventListener('keydown',e=>{
   if(f.ride){
     if(!e.repeat){
       direction={ArrowUp:-5,ArrowDown:5,ArrowRight:1,ArrowLeft:-1,KeyW:-5,KeyS:5,KeyA:-1,KeyD:1}[e.code]??direction;
-      if(e.code==='Space')pointer={...pointer,tap:true};
+      if(f.ride.mode==='twins'){
+        if(direction)moves.push({direction});
+        if(e.code==='KeyZ')moves.push({undo:true});
+        direction=undefined;
+      }else if(e.code==='Space')pointer={...pointer,tap:true};
     }
     return;
   }
@@ -242,7 +353,9 @@ canvas.onpointerdown=e=>{
   if(f.ride){
     if(lookId==null&&e.button===0){
       startLook(e);
-      pointer={...v.point(e.clientX,e.clientY),down:true,tap:true};
+      if(f.ride.mode==='twins'){
+        gesture={x:e.clientX,y:e.clientY,swiped:false};
+      }else pointer={...v.point(e.clientX,e.clientY),down:true,tap:true};
     }
     return;
   }
@@ -252,8 +365,17 @@ canvas.onpointerdown=e=>{
   }
   if(e.button===0&&f.armed){fire=true;f.fire()}
 };
+// Resolve the dominant axis once, even if the finger changes course before release.
+function swipe(e){
+  if(gesture.swiped)return;
+  const x=e.clientX-gesture.x,y=e.clientY-gesture.y;
+  if(Math.max(Math.abs(x),Math.abs(y))<clamp(Math.min(innerWidth,innerHeight)*.05,16,28))return;
+  gesture.swiped=true;
+  moves.push({direction:Math.abs(x)>Math.abs(y)?Math.sign(x):5*Math.sign(y)});
+}
 canvas.onpointermove=$('fire').onpointermove=e=>{
   if(!f||menu.open||document.pointerLockElement||lookId!==e.pointerId)return;
+  if(gesture){swipe(e);return}
   if(f.ride){Object.assign(pointer,v.point(e.clientX,e.clientY));return}
   look(e.clientX-lx,(e.clientY-ly)*.76,clamp(2.55/Math.min(innerWidth,innerHeight),.003,.0056));lx=e.clientX;ly=e.clientY;
 };
@@ -271,7 +393,13 @@ $('stick').onpointerdown=e=>{startAudio();moveId=e.pointerId;$('stick').setPoint
 $('stick').onpointermove=e=>{if(e.pointerId===moveId)move(e)};
 function release(e){
   if(e.pointerId===moveId){mx=mz=0;moveId=null;$('stick').firstChild.style.transform=''}
-  if(e.pointerId===lookId){lookId=null;pointer.down=false}
+  if(e.pointerId===lookId){
+    if(gesture&&e.type==='pointerup'){
+      swipe(e);
+      if(!gesture.swiped)moves.push({...v.point(gesture.x,gesture.y),tap:true});
+    }
+    gesture=undefined;lookId=null;pointer.down=false;
+  }
   if(e.pointerType!=='touch')fire=false;
 }
 $('stick').onlostpointercapture=canvas.onlostpointercapture=release;
@@ -281,14 +409,25 @@ function frame(now){
   requestAnimationFrame(frame);
   const dt=clamp((now-last)/1000,0,.095);last=now;
   if(menu.open||dt<=0)return;
+  if(!$('lift').hidden&&(keys.size||lookId!=null||moveId!=null||jump||pointer.tap))$('lift').hidden=true;
   if(f.ride){
     const count=Math.ceil(dt*60);
     const input={...pointer,direction,hold:keys.has('Space'),
       axisX:down('ArrowRight')+down('KeyD')-down('ArrowLeft')-down('KeyA'),
       axisY:down('ArrowUp')+down('KeyW')-down('ArrowDown')-down('KeyS')};
     direction=undefined;pointer.tap=false;
+    if(moves.length){
+      const move=moves.shift();
+      Object.assign(input,move);
+      const key=padKeys.find(([, ,d])=>d===(move.undo?0:move.direction));
+      if(key){
+        const button=$(key[0]);
+        button.classList.add('pressed');
+        setTimeout(()=>button.classList.remove('pressed'),120);
+      }
+    }
     for(let i=0;i<count;i++){
-      f.tick(dt/count,input);input.tap=false;input.direction=undefined;
+      f.tick(dt/count,input);input.tap=input.undo=false;input.direction=undefined;
     }
     if(f.state==='checkpoint'){enter();return}
     hud();v.draw(f,dt);return;
@@ -296,11 +435,9 @@ function frame(now){
   look(down('ArrowRight')-down('ArrowLeft'),down('ArrowDown')-down('ArrowUp'),dt*1.86);
   const input={x:mx+down('KeyD')-down('KeyA'),z:mz+down('KeyW')-down('KeyS'),jump,fire:f.armed&&(fire||keys.has('KeyF'))};
   const count=Math.ceil(dt*60);
-  if(f.clock>.61){
-    for(let i=0;i<count;i++){f.tick(dt/count,input);input.jump=false}
-    jump=false;
-    if(f.state==='checkpoint'){enter();return}
-  }else f.clock+=dt;
+  for(let i=0;i<count;i++){f.tick(dt/count,input);input.jump=false}
+  jump=false;
+  if(f.state==='checkpoint'){enter();return}
   hud();v.draw(f,dt);
 }
 async function boot(){

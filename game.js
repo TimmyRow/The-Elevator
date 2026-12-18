@@ -13,7 +13,7 @@ export const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 export const phaseAngle=a=>Math.atan2(Math.sin(a),Math.cos(a));
 export const angle=(p,b)=>Math.atan2(b.x-p.x,p.z-b.z);
 export function run(){
-  return {index:0,part:0,power:0,hearts:4,boots:0,coins:0,time:0,shop:false};
+  return {index:0,part:0,power:0,hearts:4,boots:0,coins:0,time:0,split:0,shop:false};
 }
 export const price=(s,u)=>u.cost+5*(s[u.key]-(u.key==='hearts'?4:0));
 export function restore(json){
@@ -22,7 +22,9 @@ export function restore(json){
     if(!s||!Number.isInteger(s.index)||!Number.isInteger(s.part)||!floors[s.index]?.parts[s.part])return run();
     if(!Number.isInteger(s.coins)||s.coins<0||!Number.isFinite(s.time)||s.time<0||s.hearts<4)return run();
     if(upgrades.some(u=>!Number.isInteger(s[u.key])||s[u.key]<0||s[u.key]>u.max))return run();
-    return {...s,shop:!!s.shop&&s.index<floors.length-1};
+    // A pre-record save mid-floor has no trustworthy first split.
+    const split=Number.isFinite(s.split)&&s.split>=0&&s.split<=s.time?s.split:(s.part||s.shop?null:0);
+    return {...s,split,shop:!!s.shop&&s.index<floors.length-1};
   }catch{return run()}
 }
 export function buy(s,i){
@@ -148,6 +150,7 @@ export class Floor{
   finish(state){
     if(this.state!=='playing')return;
     if(state==='clear'){
+      if(this.s.split!=null)this.s.split+=this.time;
       this.s.coins+=this.earn;this.s.time+=this.time;this.earn=0;
       if(this.checkpoint){this.s.part++;state='checkpoint'}
       else if(this.s.index===floors.length-1)state='won';
@@ -194,8 +197,9 @@ export class Floor{
     if(this.state!=='playing')return;
     this.clock+=dt;
     if(this.ride){
-      if(this.active)this.time+=dt;
       this.p.immune=Math.max(0,this.p.immune-dt);
+      if(input.tap||input.down||input.hold||input.direction||input.axisX||input.axisY)this.active=true;
+      if(this.active)this.time+=dt;
       this.ride.tick(dt,input);
       return;
     }
@@ -224,7 +228,14 @@ export class Floor{
     if(Math.abs(p.y)<.04&&Math.abs(this.body.linvel().y)<.1)p.ground=.105;
     else p.ground=Math.max(0,p.ground-dt);
     if(p.ground)p.step+=dt*length*10;
-    if(p.y< -2.6){this.finish('lost');return}
+    if(p.y< -2.6){
+      if(this.spec.path){
+        const tile=this.tiles.find(t=>Math.abs(p.z-t.z)<1.5);
+        this.reason=tile&&!tile.collider?'The boards collapsed. Keep moving.':
+          !tile?'Missed the jump.':'Off the bridge. Follow the arrows around the bends.';
+      }
+      this.finish('lost');return;
+    }
     for(const t of this.tiles){
       if(!t.age&&p.ground&&Math.abs(p.x-t.x)<1.87&&Math.abs(p.z-t.z)<1.5)t.age=dt;
       if(!t.age)continue;
@@ -235,7 +246,7 @@ export class Floor{
     }
     for(const g of this.gems){
       if(!g.taken&&dist(g,p)<(this.touch?1.48:1.22)&&p.y>-.5){
-        g.taken=true;this.earn++;this.emit('coin');this.checkGate();
+        g.taken=true;this.earn++;this.emit('coin',g);this.checkGate();
       }
     }
     this.trial?.tick(dt,input);

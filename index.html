@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>The Elevator</title>
 <link rel="icon" href="./lift.svg?inline">
 </head><body>
@@ -18,10 +18,23 @@
 <div id="cue" hidden><b></b><i></i></div>
 <div id="notice" role="status" hidden></div><div id="cross"></div><div id="pointer" hidden></div>
 <div id="mobile"><div id="stick"><i></i></div><button id="jump" aria-label="Jump"></button><button id="fire" aria-label="Fire"></button></div>
+<div id="sunPad" role="group" aria-label="Twin Suns controls" hidden>
+  <button id="north" aria-label="Move up" title="Move up"></button>
+  <button id="west" aria-label="Move left" title="Move left"></button>
+  <button id="undo" aria-label="Undo move" title="Undo move"></button>
+  <button id="east" aria-label="Move right" title="Move right"></button>
+  <button id="south" aria-label="Move down" title="Move down"></button>
+</div>
+<div id="lift" hidden aria-hidden="true"><i></i><i></i><b><img alt="" src="./lift.svg"><span></span></b></div>
 <div id="cover">THE ELEVATOR</div>
 <dialog id="menu">
-  <small id="info"></small><h1 id="title"></h1><p id="desc"></p>
+  <small id="info"></small><h1 id="title"></h1><div id="result" hidden><div>Time<b id="split"></b></div><div><span id="bestTitle">Best</span><b id="best"></b></div></div>
+  <p id="desc"></p>
   <div id="shop"></div><div id="help"><div>Move <b>W A S D</b></div><div>Look <b>Mouse / Arrows</b></div><div>Jump <b>Space</b></div><div>Fire <b>Click / F</b></div></div>
-  <button id="go"></button><button id="retry" hidden></button><button id="reset">Restart run</button>
+  <button id="go"></button><button id="replays" hidden>Replay a floor</button><button id="leave" hidden>Return to run</button><button id="retry" hidden></button><button id="reset">Restart run</button>
+</dialog>
+<dialog id="directory" aria-labelledby="directory-title">
+  <h2 id="directory-title">Replay a floor</h2>
+  <div id="stops"></div><button id="back">Back</button>
 </dialog>
 <script type="module" src="./main.js"></script></body></html>

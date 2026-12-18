@@ -87,7 +87,7 @@ try{
     }
     await page.goto(url);
     await page.evaluate(()=>localStorage.setItem('elevator-campaign-v2',JSON.stringify({
-      index:15,part:0,coins:30,time:210,power:0,hearts:4,boots:0
+      index:15,part:0,coins:30,split:0,time:210,power:0,hearts:4,boots:0
     })));
     await page.reload();await page.waitForSelector('#cover',{state:'hidden'});
     await page.waitForTimeout(350);
@@ -109,6 +109,39 @@ try{
     await page.locator('#pause').click();
     await page.locator('#retry').click();
     assert.equal(await page.locator('#num').textContent(),'Floor 16');
+    const solveSecond=async()=>{
+      for(const key of 'URDLULDRU'){
+        await page.keyboard.press('Arrow'+({U:'Up',R:'Right',D:'Down',L:'Left'})[key]);
+        await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done()))));
+      }
+      await page.waitForSelector('#menu[open]',{timeout:6000});
+      assert.equal(await page.locator('#title').textContent(),'Floor clear');
+    };
+    await solveSecond();
+    assert.ok(await page.locator('#result').isVisible());
+    assert.equal(await page.locator('#best').textContent(),await page.locator('#split').textContent());
+    await page.waitForTimeout(220);await snap('clear');
+    await page.locator('#go').click();
+    await page.waitForSelector('#lift',{state:'hidden'});
+    assert.equal(await page.locator('#num').textContent(),'Floor 17');
+    const saved=()=>page.evaluate(()=>localStorage.getItem('elevator-campaign-v2'));
+    const before=await saved();
+    await page.locator('#pause').click();
+    await page.locator('#replays').click();
+    assert.equal(await page.locator('#stops button').count(),16);
+    await snap('replays');
+    await page.locator('#stops button').first().click();
+    assert.equal(await page.locator('#num').textContent(),'Replay 16');
+    for(const key of ['Right','Up','Right','Up']){
+      await page.keyboard.press('Arrow'+key);
+      await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done()))));
+    }
+    await solveSecond();
+    assert.ok(await page.locator('#shop').isHidden());
+    await page.locator('#leave').click();
+    assert.equal(await page.locator('#num').textContent(),'Floor 17');
+    assert.equal(await page.locator('#cash').textContent(),'40');
+    assert.equal(await saved(),before);
     assert.deepEqual(errors,[]);
     console.log(width,height,'ok',colors.size,'colors,',changes,'changed samples');
     await page.close();

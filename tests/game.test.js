@@ -172,3 +172,40 @@ test('the alternate chapter is beatable on touch with no shop upgrades',()=>{
     }
   }
 });
+
+test('floor times retain completed sections across reload and exclude unsuccessful attempts',()=>{
+  const s={...run(),index:15};
+  const a=new Floor(s);
+  play(a);
+  assert.ok(s.split>0);
+  const resumed=restore(JSON.stringify(s));
+  const b=new Floor(resumed);
+  play(b);
+  assert.equal(resumed.split,a.time+b.time);
+  assert.equal(resumed.split,resumed.time);
+  const legacy={...s};
+  delete legacy.split;
+  const old=restore(JSON.stringify(legacy));
+  play(new Floor(old));
+  assert.equal(old.split,null);
+  const lost={...run(),index:0};
+  const falling=new Floor(lost);
+  for(let i=0;i<360;i++)tick(falling,{z:1});
+  assert.equal(falling.state,'lost');
+  assert.equal(lost.split,0);
+  falling.dispose();
+});
+
+test('Twin Suns can undo a one-sided move without losing the previous step',()=>{
+  const f=new Floor({...run(),index:28}),r=f.ride;
+  tick(f,{direction:-5});
+  tick(f,{direction:1});
+  assert.deepEqual([r.player,r.twin],[16,19]);
+  tick(f,{undo:true});
+  assert.deepEqual([r.player,r.twin],[15,19]);
+  tick(f,{undo:true});
+  assert.deepEqual([r.player,r.twin],[20,24]);
+  tick(f,{direction:5});
+  assert.equal(r.history.length,0);
+  f.dispose();
+});

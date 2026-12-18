@@ -235,6 +235,9 @@ function stage(f){
   });
   for(const [i,tile] of f.tiles.entries()){
     const g=group(scene,tile.x,0,tile.z);
+    const next=f.tiles[i+1]??{x:0,z:-f.length-1.5};
+    const turn=Math.atan2(tile.x-next.x,tile.z-next.z);
+    const jump=tile.z-next.z>4;
     a.box(0x653d41,0,-.38,0,3.55,.45,2.94);
     a.box(brass,0,-.228,0,3.62,.076,2.945);
     for(let j=-2;j<=2;j++){
@@ -244,7 +247,11 @@ function stage(f){
     for(const s of [-1,1]){
       a.box(green,s*1.706,-.05,0,.19,.18,2.89);
       a.box(gold,s*1.711,.04,0,.045,.026,2.89);
-      a.box(trim,s*.257,.009,.06,.617,.013,.141,0,-s*.49);
+      for(let j=0;j<(jump?2:1);j++){
+        const x=s*.34,z=.09-j*.45;
+        a.box(jump?gold:trim,x*Math.cos(turn)+z*Math.sin(turn),.012,z*Math.cos(turn)-x*Math.sin(turn),
+          .82,.015,.165,0,turn-s*.49);
+      }
     }
     const slab=a.mesh(g);
     updates.push((dt,t)=>{
@@ -334,16 +341,23 @@ function stage(f){
   const bolts=[];
   const pulse=new T.IcosahedronGeometry(.223,1),fire=new T.MeshBasicMaterial({color:0xff421c});
   const debris=new T.BoxGeometry(.069,.13,.065),light=new T.MeshBasicMaterial({color:mint});
+  const shine=new T.MeshBasicMaterial({color:0xffdb54});
   const particles=[];
-  function particle(x,y,z,dx,dy,dz,life){
-    const o=new T.Mesh(debris,light);o.position.set(x,y,z);scene.add(o);
+  function particle(x,y,z,dx,dy,dz,life,material=light){
+    const o=new T.Mesh(debris,material);o.position.set(x,y,z);scene.add(o);
     particles.push({o,dx,dy,dz,life});
   }
   return {
     scene,
-    dispose(){dispose(scene);pulse.dispose();fire.dispose();debris.dispose();light.dispose()},
+    dispose(){dispose(scene);pulse.dispose();fire.dispose();debris.dispose();light.dispose();shine.dispose()},
     effect(event,e){
       const p=f.p;
+      if(event==='coin'&&e){
+        for(let i=0;i<12;i++){
+          const theta=i*Math.PI/6;
+          particle(e.x,1.07,e.z,Math.cos(theta)*2,1.45+Math.sin(theta)*2,-1.7,.32,f.kind==='hunt'?light:shine);
+        }
+      }
       if(event==='fire'){
         const dest=e||{x:p.x+Math.sin(p.yaw)*21,y:p.y+1.72+Math.tan(p.pitch)*21,z:p.z-Math.cos(p.yaw)*21};
         for(let i=0;i<21;i++){
