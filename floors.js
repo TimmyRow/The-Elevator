@@ -22,7 +22,6 @@ const escape=(path,pace)=>bridge(path,{mode:'chase',goal:'Outrun the boulder',pa
 const strikes=(rounds,extra={})=>trial('rain','Escape the impact zones',30,{rounds,...extra});
 const charge=(sequence,extra={})=>trial('charge','Power the numbered pads',sequence.length*6+6,{sequence,...extra});
 const rollers=(lanes,extra={})=>trial('roll','Dodge the rolling drums',lanes.length*6+6,{lanes,...extra});
-const jumpRope=(rounds,extra={})=>trial('rope','Jump the skipping rope',30,{rounds,...extra});
 const ride=(name,tint,game,goal,theme,sections)=>floor(name,tint,
   ...Array.from({length:sections},(_,round)=>({kind:'ride',game,goal,theme,round})));
 export const floors=[
@@ -42,7 +41,7 @@ export const floors=[
   floor('Memory Lane',0x4b37ab,memory([0,1,-1,0]),memory([-1,0,1,0,-1])),
   ride('Power Plant',0x6238af,'links','Connect the glowing cables','neon',2),
   ride('Ice Palace',0xd64761,'slide','Slide to the flag','frost',2),
-  floor('Double Dutch',0xfd7936,jumpRope(8),jumpRope(12,{fast:true})),
+  ride('Deep Dive',0x1995b4,'salvage','Hook the gold chests. Avoid mines.','reef',2),
   ride('Cross Town',0xf28a35,'traffic','Cross the highway','island',2),
   ride('Touchdown',0x149cce,'lander','Land softly on the gold pad','space',3),
   ride('Lost & Found',0xd52f60,'pairs','Match the luggage tags','sunset',3),

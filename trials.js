@@ -15,14 +15,14 @@ export class Trial{
     this.elapsed=0;
     this.cue='';
     this.done=false;
-    this.arena=['colors','rain','rope'].includes(s.mode);
+    this.arena=['colors','rain'].includes(s.mode);
     this.locked=this.arena||['charge','range','hoops','doors','memory'].includes(s.mode);
     this.speed=s.fast?1.28:1;
     this.points=[];
     this.phase='go';
     this.wind=0;
     this.threat=7;
-    this.beat=(s.beat||({rain:1.75,rope:1.57}[s.mode]||1)/this.speed)*(f.touch?1.09:1);
+    this.beat=(s.beat||({rain:1.75}[s.mode]||1)/this.speed)*(f.touch?1.09:1);
     this.left=this.beat;
     this.safe=0;
     this.impact={x:0,z:-6};
@@ -140,7 +140,6 @@ export class Trial{
       this.cue=(s.simon?(says?'Simon says: ':'Ignore: '):'')+colors[call+1];
     }
     if(this.mode==='rain')this.impact={x:f.p.x,z:f.p.z};
-    if(this.mode==='rope')this.cue='Jump on the gold line';
     f.emit('tick');
   }
   arenaTick(dt){
@@ -154,7 +153,6 @@ export class Trial{
     if(p.z>-.3||p.z< -12)this.fail('Stay inside the marked zone.');
     else if(this.mode==='colors'&&lane(p.x)!==this.safe)this.fail('The safe lane was '+colors[this.safe+1]+'.');
     else if(this.mode==='rain'&&distance(this.impact,p)<2.35)this.fail('The meteor hit. Move outside the ring.');
-    else if(this.mode==='rope'&&p.y<.49)this.fail('Jump just before the rope reaches the line.');
     else{
       this.reward();
       if(this.progress===(s.rounds||s.sequence.length))this.complete();

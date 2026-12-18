@@ -162,12 +162,6 @@ export function arcade(scene,f,label,updates){
         meteor.position.set(x,1.65+14*(tr.left/tr.beat)**2,z);
       });
     }
-    if(mode==='rope'){
-      b.box(gold,0,.22,-12,10.48,.18,.2);b.mesh(zone,true);
-      for(let j=-10;j<=10;j++)b.box(j%2?red:cream,j*.5,0,-12,.51,.25,.21);
-      const rope=b.mesh(zone,true);
-      updates.push(()=>rope.position.y=.32+4.46*tr.left/tr.beat);
-    }
   }
   if(mode==='chase'){
     a.rock(0x593d4e,0,0,0,2.5,2.56,2.5,0,1);

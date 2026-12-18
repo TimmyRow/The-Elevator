@@ -1,10 +1,11 @@
+import {alpineView} from './alpine.js';
 import * as T from 'three';
 import {xy} from './boards.js';
 
 const gold=0xffbb23,yellow=0xffea79,teal=0x19f2ba,blue=0x38baff,red=0xff3857,white=0xf6fcff,ink=0x151a39;
 const palette=[red,blue,gold,teal,0xb97bff,0xff82b9];
 const themes={
-  sky:[0x218bee,0x92efff,0x62b6dd],sunset:[0xef6a88,0xffda7b,0x994877],
+  reef:[0x22d2d2,0x08173e,0x163868],sky:[0x218bee,0x92efff,0x62b6dd],sunset:[0xef6a88,0xffda7b,0x994877],
   space:[0x100e33,0x673496,0x30194c],neon:[0x170e3d,0x30419c,0x171431],
   night:[0x131948,0x4477bf,0x202046],frost:[0x4184cc,0xe5ffff,0x7badd8],
   island:[0x11adc7,0x73efc6,0x108e9f]
@@ -13,6 +14,7 @@ const pi=Math.PI;
 const range=(n,fn)=>{for(let i=0;i<n;i++)fn(i)};
 
 export function rideView(f){
+  if(f.ride.mode==='ski')return alpineView(f);
   const r=f.ride,m=r.mode,theme=f.spec.theme,[top,bottom,far]=themes[theme];
   const scene=new T.Scene(),cam=new T.OrthographicCamera(-6,6,5,-5,.1,100);
   const sun=new T.DirectionalLight(0xfff5e7,2.08);
@@ -62,7 +64,105 @@ export function rideView(f){
     }
     mesh(plane,key,x,y,z,size);
   }
+  function reef(){
+    const t=f.clock;
+    for(const s of [-1,1]){
+      for(let i=0;i<5;i++){
+        const x=s*(6.5+i*2.25);
+        mesh(peak,0x116388,x,-4,-7,2.72,9+4*Math.cos(i*4),1);
+        mesh(gem,0x12365d,x,-4,-6,2.8,3.9+Math.sin(i*2),1);
+      }
+      for(let i=0;i<6;i++){
+        const x=s*(3.34+i*1.25),y=-5+.47*Math.cos(2*i);
+        mesh(gem,0x104866,x,y,-4,1.68,1.09,.8);
+        for(let k=0;k<3;k++){
+          const u=x+(k-1)*.31;
+          const h=1.4+.64*Math.cos(k+x);
+          mesh(peak,k%2?0x15bd93:0x138b90,u,y+.51,-3,.25,h,.46,.28*Math.sin(t+u));
+        }
+        if(i%2){
+          const c=i===1?0xff6554:0xff9e51;
+          line(x,y,x,y+1.64,-2.5,.12,c);
+          for(const j of [-1,1]){
+            line(x,y+.58,x+.42*j,y+.91,-2.5,.12,c);
+            line(x+.42*j,y+.87,x+.42*j,y+1.28,-2.5,.12,c);
+          }
+        }
+      }
+    }
+    box(0,-15,-3,36,18,0x112747);
+    range(16,i=>mesh(gem,0x122849,i*2-15,-6.24,-2,2,1.76+.46*Math.sin(i*7),1));
+    range(26,i=>{
+      const y=((i*6.7+t*(.34+i%3*.19))%16)-7;
+      const x=9*Math.cos(i*67)+.12*Math.sin(t+i);
+      halo(x,y,-3.4,.039+(i%4)*.024,0x7cefff);
+    });
+    range(7,i=>{
+      const x=4.5*Math.sin(i*3.7)+.78*Math.cos(.51*t+i),y=1.44+Math.cos(i*2);
+      mesh(gem,0x187395,x,y,-4,.34,.12,.07);
+      mesh(peak,0x187395,x-.34,y,-4,.15,.24,.13,-pi/2);
+    });
+  }
+  function dive(){
+    const {angle,arm,winch}=r,t=f.clock;
+    function chest(x,y,z){
+      box(x,y-.09,z,1.44,.87,0x572841);
+      box(x,y-.06,z+.21,1.29,.67,0xb95922);
+      box(x,y+.32,z+.28,1.46,.39,gold);
+      box(x,y+.51,z+.35,1.27,.09,yellow);
+      for(const s of [-1,1])box(x+s*.49,y,z+.5,.13,1.02,gold);
+      box(x,y+.09,z+.49,1.48,.11,ink);
+      box(x,y,z+.66,.37,.41,yellow);
+      dot(x,y+.02,z+.86,.084,ink);
+      box(x,y-.09,z+.88,.075,.17,ink);
+      const size=.055+.045*Math.sin(t*4+x);
+      box(x+.42,y+.67,z+.62,size,size*4,white);
+      box(x+.42,y+.67,z+.62,size*4,size,white);
+    }
+    for(const o of r.items){
+      if(o.hit)continue;
+      const {x,y}=o;
+      if(o.mine){
+        range(8,i=>{
+          const u=i*pi/4;
+          box(x+.53*Math.cos(u),y+.53*Math.sin(u),0,.35,.17,ink,.18,u);
+        });
+        mesh(ball,ink,x,y,.15,.56);
+        halo(x,y,.53,.42,red);
+        for(const s of [-1,1])line(x-.19,y-.19*s,x+.19,y+.19*s,.82,.11,red);
+      }else chest(x,y,0);
+    }
+    const sin=Math.sin(angle),cos=Math.cos(angle);
+    const x=arm*sin,y=3-arm*cos;
+    if(!winch)for(let n=1.6;n<7.9;n+=.37){
+      if(Math.abs(n*sin)>5.09||3-n*cos< -4.01)break;
+      if(r.items.some(o=>!o.hit&&Math.hypot(o.x-n*sin,o.y-3+n*cos)<.68))break;
+      dot(n*sin,3-n*cos,1.16,.037,white);
+    }
+    line(0,3,x,y,1.23,.116,ink);
+    line(0,3,x,y,1.36,.045,white);
+    if(r.cargo)chest(x,y-.33,1.4);
+    for(const s of [-1,1]){
+      const span=r.cargo?.74:.38;
+      line(x,y+.24,x+s*span,y-.07,2.38,.12,ink);
+      line(x+s*span,y-.06,x+s*span*.72,y-.47,2.39,.12,gold);
+    }
+    dot(x,y+.16,2.52,.18,gold);
+    // The winch is mounted under a little research sub.
+    box(-1.54,3.65,1.39,.68,.31,ink);
+    box(-1.86,3.65,1.55,.16,.91,red,.2,Math.sin(t*9)*.36);
+    box(-.25,4.35,1.04,.17,.65,ink);box(-.13,4.65,1.05,.44,.17,ink);
+    mesh(ball,gold,0,3.69,1.52,1.44,.77,.6);
+    box(0,3.02,1.44,1.35,.16,ink);
+    for(const u of [-.73,-.12,.66]){
+      const radius=u===.66?.47:.24;
+      dot(u,3.74,2.17,radius,ink);
+      dot(u,3.74,2.32,radius*.76,blue);
+      dot(u-.05,3.82,2.46,radius*.26,white);
+    }
+  }
   function backdrop(){
+    if(theme==='reef'){reef();return}
     const night=['night','neon','space'].includes(theme);
     if(night){
       range(70,i=>dot(Math.sin(i*846.2)*17,Math.cos(i*3.14*.673)*10,-9,.016+.023*(1+Math.sin(i+f.clock*2)),white));
@@ -223,6 +323,7 @@ export function rideView(f){
   }
   function action(){
     const {x,y,time:t,items}=r;
+    if(m==='salvage')dive();
     if(m==='fuel'){
       r.tanks.forEach((n,i)=>{
         const x=(i-1)*3;
@@ -310,21 +411,6 @@ export function rideView(f){
       mesh(ball,red,-3,y+.18,.33,.48,.56,.45);
       mesh(ball,yellow,-3,y+.18,.42,.2,.55,.42);
       box(-3,y-.43,.35,.42,.28,ink);
-    }
-    if(m==='ski'){
-      box(0,0,-.48,10.9,11,0xd2f3ff);
-      for(const s of [-1,1])range(7,i=>mesh(peak,0x12697c,5.31*s,5.3-(i*1.64+t*(4.35+r.round*.52))%11.48,0,.62,1.59,.48));
-      for(const o of items){
-        const h=o.pos-2.8;
-        if(Math.abs(h)>5.3)continue;
-        box(o.offset,h,0,3.28,.09,teal);
-        for(const s of [-1,1]){
-          const u=o.offset+s*1.64;
-          box(u,h+.4,.1,.09,1.2,ink);box(u+.34*s,h+.82,.28,.69,.43,s===1?blue:red);
-        }
-      }
-      for(const s of [-1,1])box(x+.26*s,y-3,.39,.17,1.55,red);
-      pilot(x,-2.8);
     }
     if(m==='lander'){
       box(0,-4.4,0,12,1.18,0x594676);
@@ -446,6 +532,10 @@ export function rideView(f){
     const pad=w<=760?h<=510?112:174:h<=510?89:123;
     unit=Math.min(w/11.8,(h-pad-6)/9.9);
     cx=w/2;cy=(h+pad)/2;
+    if(m==='salvage'){
+      unit=Math.min(w/11.3,(h-pad)/10.95);
+      cy+=unit*.19;
+    }
     if(m==='stack'){
       unit=Math.min(w/12.4,(h-pad)/10.6);
       cy+=unit*.54;

@@ -14,7 +14,6 @@ function playTrial(f,jump){
     const aim={x:0,z:-5};
     if(t.mode==='colors'&&t.started)aim.x=t.safe*3.55;
     if(t.mode==='rain'&&t.started)aim.x=t.impact.x>0?-3:3;
-    if(t.mode==='rope')jump=t.started&&t.left<.34;
     p.yaw=angle(p,aim);
     tick(f,{z:dist(p,aim)>.19?1:0,jump});
     return true;
@@ -137,9 +136,9 @@ test('bridges fall and unjumped lasers cost health; retries do not farm coins',(
   }
 });
 test('shop upgrades apply once and have limits',()=>{
-  const s=run();assert.equal(buy(s,0),false);s.coins=9;assert.ok(buy(s,1));
-  const f=new Floor(s);assert.equal(f.p.hp,5);assert.equal(s.coins,0);f.dispose();
-  s.coins=200;for(let i=0;i<10;i++)buy(s,0);assert.equal(s.power,4);
+  const s=run();assert.equal(buy(s,0),false);s.coins=31;assert.equal(buy(s,1),false);s.coins=32;assert.ok(buy(s,1));
+  const f=new Floor(s);assert.equal(f.p.hp,4);assert.equal(s.coins,0);f.dispose();
+  s.coins=200;assert.equal(buy(s,1),false);for(let i=0;i<10;i++)buy(s,0);assert.equal(s.power,4);
 });
 test('checkpoint survives timeout, retry and reload; invalid saves ignored',()=>{
   const s={...run(),index:26,part:1,coins:3};
@@ -165,7 +164,7 @@ test('wrong door cannot be bypassed with a jump',()=>{
 test('timed rides wait for input and save only on success',()=>{
   const s={...run(),index:48},f=new Floor(s);
   for(let i=0;i<900;i++)tick(f);
-  assert.equal(f.ride.time,0);assert.equal(f.p.hp,4);
+  assert.equal(f.ride.time,0);assert.equal(f.p.hp,3);
   for(let i=0;i<900;i++)tick(f,{tap:i===0});
   assert.equal(f.state,'lost');assert.equal(s.part,0);assert.equal(s.coins,0);
   f.dispose();
@@ -225,7 +224,7 @@ test('Hot Wire takeoff marks clear each beam and collect all five coins',()=>{
       const jump=f.beams.some(b=>f.p.z-b.z<=2.36&&f.p.z-b.z>2.1);
       f.tick(1/hz,{x:0,z:1,jump});
     }
-    assert.equal(f.state,'clear');assert.equal(f.p.hp,4);assert.equal(f.s.coins,5);
+    assert.equal(f.state,'clear');assert.equal(f.p.hp,3);assert.equal(f.s.coins,5);
     f.dispose();
   }
 });
@@ -250,33 +249,66 @@ test('High Rise trims overhangs but preserves the entire block on a perfect land
 });
 
 test('remaining hearts carry through checkpoints, the shop, new floors and reloads',()=>{
-  const s={...run(),index:15,coins:9};
+  const s={...run(),index:15,coins:32};
   const first=new Floor(s);
   first.hurt();play(first);
   assert.equal(first.state,'checkpoint');
   const next=new Floor(restore(JSON.stringify(s)));
-  assert.equal(next.p.hp,3);
+  assert.equal(next.p.hp,2);
   next.hurt();play(next);
   assert.equal(next.state,'clear');
   const shop=restore(JSON.stringify(next.s));
-  assert.equal(shop.hp,2);
+  assert.equal(shop.hp,1);
   assert.ok(buy(shop,1));
-  assert.equal(shop.hearts,5);assert.equal(shop.hp,3);
+  assert.equal(shop.hearts,4);assert.equal(shop.hp,2);
   shop.index++;shop.part=0;shop.shop=false;
   const floor=new Floor(restore(JSON.stringify(shop)));
-  assert.equal(floor.p.hp,3);
+  assert.equal(floor.p.hp,2);
   floor.dispose();next.dispose();first.dispose();
 });
 test('losing the last heart retries at entry health, and old saves keep upgrades',()=>{
   const legacy={...run(),index:15,part:1,hearts:6};
-  delete legacy.hp;
+  delete legacy.hp;delete legacy.healthVersion;
+  assert.equal(restore(JSON.stringify({...legacy,hearts:4})).hearts,3);
+  assert.equal(restore(JSON.stringify({...legacy,hp:1})).hp,1);
   const s=restore(JSON.stringify(legacy));
-  assert.equal(s.hp,6);
+  assert.equal(s.hp,4);assert.equal(s.index,15);assert.equal(s.part,1);
   s.hp=1;
   const attempt=new Floor(s);attempt.hurt();
   assert.equal(attempt.state,'lost');
   assert.equal(new Floor(s).p.hp,1);
   assert.equal(restore(JSON.stringify({...s,hp:0})).hp,1);
-  assert.equal(restore(JSON.stringify({...s,hp:99})).hp,6);
-  assert.equal(run().hp,4);
+  assert.equal(restore(JSON.stringify({...s,hp:99})).hp,4);
+  assert.equal(run().hp,3);
+});
+
+test('legacy eight-heart saves keep their floor and checkpoint but not excess health',()=>{
+  const s={...run(),index:20,part:2,hearts:8,hp:7,coins:46};
+  delete s.healthVersion;
+  const migrated=restore(JSON.stringify(s));
+  assert.deepEqual([migrated.index,migrated.part,migrated.coins,migrated.hearts,migrated.hp],[20,2,46,4,4]);
+  assert.deepEqual(restore(JSON.stringify(migrated)),migrated);
+  assert.equal(buy(migrated,1),false);
+});
+test('Alpine Run charges one heart for each miss and never scores a missed gate',()=>{
+  for(let part=0;part<3;part++){
+    const f=new Floor({...run(),index:20,part},()=>{},true);
+    for(let i=0;i<600&&f.state==='playing';i++)tick(f,{down:true,x:4.7});
+    assert.equal(f.state,'lost');
+    assert.equal(f.ride.passed-f.ride.score,3);
+    assert.equal(f.s.part,part);
+    f.dispose();
+  }
+});
+test('Deep Dive waits for the first cast, penalizes mines and enforces the air limit',()=>{
+  const f=new Floor({...run(),index:16,part:1});
+  for(let i=0;i<600;i++)tick(f);
+  assert.equal(f.ride.left,28);
+  while(Math.abs(f.ride.angle)>.03)tick(f);
+  tick(f,{tap:true});
+  for(let i=0;i<100;i++)tick(f);
+  assert.equal(f.p.hp,2);assert.equal(f.ride.score,0);
+  for(let i=0;i<28*60;i++)tick(f);
+  assert.equal(f.state,'lost');assert.match(f.reason,/air/);
+  f.dispose();
 });

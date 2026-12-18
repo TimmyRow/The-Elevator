@@ -20,7 +20,7 @@ const hints={
   shutter:'Tap to ready the camera',stack:'Tap to drop',paint:'Step on a nearby tile',catch:'Drag the basket',beat:'Tap with the beat',
   twins:'Swipe or tap to move the gold sun',flap:'Tap to rise',sneak:'Gold marks the next patrol',
   cups:'Tap to start',links:'Tap to rotate',slide:'Tap a direction',lights:'Tap to flip a cross',
-  traffic:'Tap to step',lander:'Hold to lift and steer',pairs:'Tap two tags',ski:'Drag to steer',
+  traffic:'Tap to step',lander:'Hold to lift and steer',pairs:'Tap two tags',ski:'Drag to carve',salvage:'Tap to launch the claw',
   curl:'Tap in the gold zone',lock:'Tap to stop',pop:'Tap the bloom',sum:'Tap to add or remove',
   wire:'Tap the matching plug',magnet:'Drag away from the vortex',echo:'Tap to listen',
   push:'Step behind a crate',order:'Start with 1',spot:'Drag to follow the light',
@@ -53,9 +53,26 @@ export class Ride{
       this.need=10;
     }
     if(m==='beat'){this.need=8+k*2;this.period=.97-k*.13;this.beat=1.5}
-    if(m==='flap'||m==='ski'){
+    if(m==='flap'){
       this.need=7+k*2;
-      this.items=series(this.need,i=>({offset:(seq[i%15]-1.5)*(m==='ski'?1.77:1.07),pos:6.3+i*5.6}));
+      this.items=series(this.need,i=>({offset:(seq[i%15]-1.5)*1.07,pos:6.3+i*5.6}));
+    }
+    if(m==='ski'){
+      const runs=[
+        [-1.3,2.7,1.4,-2.9,-1.4,2.9,0],
+        [2.2,-2.8,-3.4,.3,3.1,-2.5,2.9,-2.4,0],
+        [-2.5,3.3,-2.6,2.8,3.4,-3.4,.8,-3.1,3.2,-2.8,0]
+      ];
+      this.items=runs[k].map((offset,i)=>({offset,pos:12+i*12}));
+      this.speed=9.4+k*1.42;this.width=1.84-k*.2;
+      this.distance=0;this.lean=0;this.passed=0;
+    }
+    if(m==='salvage'){
+      const layout=k?[[-4.35,-1.1],[-1.74,-3.32],[1.78,-3.35],[4.36,-1.12],[0,-1.64],[-3,-2.72],[3,-2.72]]:
+        [[-3.92,-1.61],[0,-3.15],[3.92,-1.61],[-1.95,-2.54],[1.95,-2.54]];
+      this.need=k?4:3;
+      this.items=layout.map(([x,y],i)=>({x,y,mine:i>=this.need}));
+      this.arm=.88;this.angle=0;this.phase=0;this.winch=0;this.left=k?28:24;
     }
     if(m==='lander'){this.y=3.55;this.x=k===1?3:-3;this.pad=[2.5,-2.6,2.28][k];this.fuel=6.8;this.cue='Hold for thrust'}
     if(m==='cups'){
@@ -104,7 +121,7 @@ export class Ride{
   }
   tick(dt,a){
     const m=this.mode,k=this.round;
-    if(!this.f.active&&!['stack','lock','curl'].includes(m))return;
+    if(!this.f.active&&!['stack','lock','curl','salvage'].includes(m))return;
     this.time+=dt;this.delay=Math.max(0,this.delay-dt);
     const t=this.time;
     if(this.grid)return gridTick(this,dt,a);
@@ -154,24 +171,71 @@ export class Ride{
         this.f.hurt();this.beat+=this.period;
       }
     }
-    if(m==='flap'||m==='ski'){
-      if(m==='flap'){
-        if(a.tap){this.v=5.76;this.sound('jump')}
-        this.v-=dt*14;this.y+=dt*this.v;
-        if(Math.abs(this.y)>4.72)return this.fail('The balloon left the skyway.');
-      }else this.x=horizontal();
+    if(m==='flap'){
+      if(a.tap){this.v=5.76;this.sound('jump')}
+      this.v-=dt*14;this.y+=dt*this.v;
+      if(Math.abs(this.y)>4.72)return this.fail('The balloon left the skyway.');
       for(const o of this.items){
         o.pos-=dt*(4.35+k*.52);
-        if(o.hit)continue;
-        if(o.pos<0){
+        if(!o.hit&&o.pos<0){
           o.hit=true;
-          if(Math.abs((m==='flap'?this.y:this.x)-o.offset)>(m==='flap'?1.49:1.64)){
-            if(m==='flap')return this.fail('The balloon clipped the cliff.');
-            this.f.hurt();
-          }
-          if(this.f.state==='playing')this.point();
+          if(Math.abs(this.y-o.offset)>1.49)return this.fail('The balloon clipped the cliff.');
+          this.point();
         }
       }
+    }
+    if(m==='ski'){
+      if((a.down||a.tap)&&Number.isFinite(a.x))this.aim=clamp(a.x,-4.7,4.7);
+      if(dx)this.aim=undefined;
+      const old=this.x;
+      this.x=this.aim===undefined?horizontal():steer(old,this.aim,dt*10);
+      this.lean+=((this.x-old)/(dt*10)-this.lean)*(1-Math.exp(-11*dt));
+      this.distance+=dt*this.speed;
+      for(const gate of this.items){
+        gate.pos-=dt*this.speed;
+        if(gate.hit||gate.pos>0)continue;
+        gate.hit=true;this.passed++;
+        gate.clear=Math.abs(this.x-gate.offset)<=this.width;
+        this.delay=.58;
+        if(gate.clear){this.score++;this.sound('gate')}
+        else{
+          this.f.reason='Missed a gate. Pass between the flags.';
+          this.f.hurt();
+        }
+        if(this.passed===this.items.length)this.win();
+      }
+      const last=this.items[this.passed-1];
+      this.cue=(this.delay>0?(last.clear?'Clear!':'Missed!')+'  ·  ':'')+'Gate '+Math.min(this.passed+1,this.items.length)+' / '+this.items.length;
+      return;
+    }
+    if(m==='salvage'){
+      if(this.f.active)this.left-=dt;
+      if(this.left<=0)return this.fail('Out of air.');
+      if(!this.winch){
+        if(a.tap){this.winch=1;this.sound('cast')}
+        else{
+          this.phase+=dt*(1.14+.25*k);
+          this.angle=.93*Math.sin(this.phase);
+        }
+      }else if(this.winch>0){
+        this.arm+=dt*9.4;
+        const x=this.arm*Math.sin(this.angle),y=3-this.arm*Math.cos(this.angle);
+        const obj=this.items.find(o=>!o.hit&&Math.hypot(o.x-x,o.y-y)<(o.mine?.58:.72));
+        if(obj){
+          this.winch=-1;
+          if(obj.mine){
+            this.f.reason='The claw hit a mine.';this.f.hurt();
+          }else{this.cargo=obj;obj.hit=true;this.sound()}
+        }else if(y< -4.05||Math.abs(x)>5.1)this.winch=-1;
+      }else{
+        this.arm=Math.max(.88,this.arm-dt*7.6);
+        if(this.arm===.88){
+          this.winch=0;
+          if(this.cargo){this.cargo=null;this.point()}
+        }
+      }
+      this.cue=this.score+' / '+this.need+'  ·  '+Math.ceil(this.left)+'s';
+      return;
     }
     if(m==='lander'){
       if(k===2)this.pad=2.28*Math.cos(.69*t);

@@ -137,7 +137,7 @@ try{
     await snap('replays');
     await page.locator('#stops button').first().click();
     assert.equal(await page.locator('#num').textContent(),'Replay 16');
-    assert.equal(await health(),4);
+    assert.equal(await health(),3);
     for(const key of ['Right','Up','Right','Up']){
       await page.keyboard.press('Arrow'+key);
       await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done()))));

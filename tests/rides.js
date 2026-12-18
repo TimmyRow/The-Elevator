@@ -70,6 +70,9 @@ export function playRide(f){
       const gap=r.items.find(o=>!o.hit);
       a.tap=!frame||r.v<0&&r.y<gap.offset-.47;
     }
+    if(m==='salvage'){
+      a.tap=!r.winch&&r.items.some(o=>!o.mine&&!o.hit&&Math.abs(Math.atan2(o.x,3-o.y)-r.angle)<.026);
+    }
     if(m==='ski')a={down:true,x:r.items.find(o=>!o.hit).offset};
     if(m==='lander')a={tap:!frame,down:r.v< -1.6,x:r.pad};
     if(m==='cups')a=t>7?tap(r.items[r.star]):{tap:!frame};

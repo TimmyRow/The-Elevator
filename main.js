@@ -95,6 +95,8 @@ function event(type,data){
     const pitch=440*2**(Math.min(8,f.ride.streak)/12);
     tone(pitch,pitch,.34);tone(pitch*1.5,pitch*1.5,.45,.075);
   }
+  if(type==='gate'){tone(698,740,.16);tone(932,1047,.21,.05)}
+  if(type==='cast')tone(612,92,.38,0,'triangle');
   if(type==='stack')tone(185,67,.39,0,'triangle',.14);
   if(type==='tick')tone(550,720,.19);
   if(type==='fire')tone(760,61,.24,0,'triangle',.116);

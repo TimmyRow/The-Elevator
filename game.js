@@ -5,7 +5,7 @@ import {floors} from './floors.js';
 
 export const upgrades=[
   {name:'Overcharge',desc:'+1 damage',cost:8,key:'power',max:4},
-  {name:'Heart cell',desc:'+1 heart and capacity',cost:9,key:'hearts',max:8},
+  {name:'Heart cell',desc:'+1 heart and capacity',cost:32,key:'hearts',max:4},
   {name:'Long jump',desc:'+10% jump height',cost:7,key:'boots',max:2}
 ];
 export const clamp=(v,a,b)=>Math.min(b,Math.max(v,a));
@@ -13,14 +13,19 @@ export const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 export const phaseAngle=a=>Math.atan2(Math.sin(a),Math.cos(a));
 export const angle=(p,b)=>Math.atan2(b.x-p.x,p.z-b.z);
 export function run(){
-  return {index:0,part:0,power:0,hearts:4,hp:4,boots:0,coins:0,time:0,split:0,shop:false};
+  return {index:0,part:0,power:0,hearts:3,hp:3,healthVersion:2,boots:0,coins:0,time:0,split:0,shop:false};
 }
-export const price=(s,u)=>u.cost+5*(s[u.key]-(u.key==='hearts'?4:0));
+export const price=(s,u)=>u.cost+5*(s[u.key]-(u.key==='hearts'?3:0));
 export function restore(json){
   try{
     const s=JSON.parse(json);
     if(!s||!Number.isInteger(s.index)||!Number.isInteger(s.part)||!floors[s.index]?.parts[s.part])return run();
-    if(!Number.isInteger(s.coins)||s.coins<0||!Number.isFinite(s.time)||s.time<0||s.hearts<4)return run();
+    if(!Number.isInteger(s.coins)||s.coins<0||!Number.isFinite(s.time)||s.time<0||s.hearts<3)return run();
+    // Map old four-to-eight-heart campaigns to the new base and single upgrade.
+    if(!s.healthVersion&&Number.isInteger(s.hearts)&&s.hearts<=8){
+      s.hearts=s.hearts>4?4:3;
+      s.healthVersion=2;
+    }
     if(upgrades.some(u=>!Number.isInteger(s[u.key])||s[u.key]<0||s[u.key]>u.max))return run();
     // A pre-record save mid-floor has no trustworthy first split.
     const split=Number.isFinite(s.split)&&s.split>=0&&s.split<=s.time?s.split:(s.part||s.shop?null:0);
@@ -152,7 +157,7 @@ export class Floor{
       this.checkGate();
     }
   }
-  hurt(cooldown=1.2){
+  hurt(cooldown=.85){
     const p=this.p;
     if(p.immune>0||this.state!=='playing')return;
     p.hp--;p.immune=cooldown;this.emit('hurt');
