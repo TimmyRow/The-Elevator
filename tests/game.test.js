@@ -6,6 +6,53 @@ import {floors} from '../floors.js';
 await R.init();
 const tick=(f,inp={})=>f.tick(1/60,{x:0,z:0,...inp});
 
+function playTrial(f,jump){
+  const t=f.trial,p=f.p;
+  if(t.done)return false;
+  if(t.arena){
+    const aim={x:0,z:-5};
+    if(t.mode==='colors'&&t.started)aim.x=t.safe*3.55;
+    if(t.mode==='rain'&&t.started)aim.x=t.impact.x>0?-3:3;
+    if(t.mode==='rope')jump=t.started&&t.left<.34;
+    p.yaw=angle(p,aim);
+    tick(f,{z:dist(p,aim)>.19?1:0,jump});
+    return true;
+  }
+  if(t.mode==='range'){
+    const o=t.points.find(o=>!o.hit&&t.valid(o));
+    p.yaw=angle(p,o);p.pitch=Math.atan2(o.y-p.y-1.72,dist(p,o));
+    tick(f,{fire:true});
+    return true;
+  }
+  if(t.mode==='signal'&&t.phase!=='go'){tick(f);return true}
+  if(['doors','memory','hoops','charge'].includes(t.mode)){
+    const aim=t.next;
+    if(aim.high&&p.z-aim.z<2.55)jump=true;
+    p.yaw=angle(p,aim);
+    tick(f,{z:1,jump});
+    return true;
+  }
+  if(t.mode==='roll'){
+    const next=t.points.find(o=>o.z<p.z);
+    if(!next)return false;
+    const d=p.z-next.z;
+    const side=Math.sin((f.time+d/6.6)*(f.spec.fast?2.39:1.76)+next.base+t.points.indexOf(next))>0?-1:1;
+    tick(f,{x:Math.max(-1,Math.min(1,side*2.2-p.x)),z:1,jump});
+    return true;
+  }
+  if(t.mode==='spin'){
+    // Predict the sweep ahead of the player, including arms behind the hub.
+    jump=t.points.some((o,i)=>{
+      const rotation=o.rotation+(i%2?1:-1)*(f.spec.fast?2.2:1.38)*.18;
+      const dz=p.z-o.z-6.6*.18;
+      return Math.abs(dz)<5.82&&Math.abs(dz*Math.cos(rotation))<.53;
+    });
+    tick(f,{z:1,jump});
+    return true;
+  }
+  return false;
+}
+
 // Drive normal controls at 60 Hz. No teleporting, damage overrides or timer resets.
 function play(f){
   let tile=0;
@@ -14,6 +61,7 @@ function play(f){
     let jump=f.shots.some(b=>dist(p,b)<3.35&&(b.z-p.z)*b.dz<0)
       ||f.waves.some(w=>p.z>w.z&&p.z-w.z<2.68)
       ||f.beams.some(b=>p.z-b.z>1.6&&p.z-b.z<2.36);
+    if(f.trial&&playTrial(f,jump))continue;
     if(f.gate&&f.enemies.length){
       const e=f.target,d=dist(e,p);
       p.yaw=angle(p,e);p.pitch=Math.atan2(e.y-p.y-1.72,d);
@@ -29,10 +77,11 @@ function play(f){
     }
   }
 }
-test('25 different floors',()=>{
-  assert.equal(floors.length,25);assert.equal(new Set(floors.map(f=>f.name)).size,25);
+test('50 different floors',()=>{
+  assert.equal(floors.length,50);assert.equal(new Set(floors.map(f=>f.name)).size,50);
 });
-for(const [index,info] of floors.slice(0,-1).entries()){
+for(const [index,info] of floors.entries()){
+  if(index===24)continue; // Warden is covered by the fully equipped run below.
   test('Floor '+(index+1)+' '+info.name,()=>{
     let s={...run(),index};
     for(let j=0;j<info.parts.length;j++){
@@ -85,10 +134,39 @@ test('shop upgrades apply once and have limits',()=>{
 test('checkpoint survives timeout, retry and reload; invalid saves ignored',()=>{
   const s={...run(),index:15,part:1,coins:3};
   const f=new Floor(s);
-  f.fire();
+  tick(f,{z:1});
   for(let i=0;i<1000;i++)tick(f);
   assert.equal(f.state,'lost');f.dispose();
   const retry=new Floor(restore(JSON.stringify(s)));
   assert.equal(retry.s.part,1);assert.equal(retry.s.coins,3);assert.equal(retry.time,0);retry.dispose();
   assert.deepEqual(restore('invalid'),run());
+});
+
+test('moving through a red light ends the attempt',()=>{
+  const f=new Floor({...run(),index:25});
+  for(let j=0;j<300&&f.state==='playing';j++)tick(f,{z:1});
+  assert.equal(f.state,'lost');assert.match(f.reason,/red/);f.dispose();
+});
+test('wrong door cannot be bypassed with a jump',()=>{
+  const f=new Floor({...run(),index:26});
+  for(let j=0;j<300&&f.state==='playing';j++)tick(f,{z:1,jump:true});
+  assert.equal(f.state,'lost');assert.match(f.reason,/doorway/);f.dispose();
+});
+test('decoys cost a strike and cannot score points',()=>{
+  const f=new Floor({...run(),index:39}),p=f.p;
+  const o=f.trial.points.find(o=>o.decoy);
+  p.yaw=angle(p,o);p.pitch=Math.atan2(o.y-1.72,dist(p,o));
+  for(let j=0;j<90;j++)tick(f,{fire:true});
+  assert.equal(f.state,'lost');assert.equal(f.earn,0);assert.equal(f.trial.misses,3);
+  f.dispose();
+});
+test('the alternate chapter is beatable on touch with no shop upgrades',()=>{
+  for(let index=25;index<floors.length;index++){
+    const s={...run(),index};
+    for(let j=0;j<floors[index].parts.length;j++){
+      const f=new Floor(s,()=>{},true);play(f);
+      assert.ok(['won','clear','checkpoint'].includes(f.state),f.info.name+' '+f.state+' '+f.reason);
+      f.dispose();
+    }
+  }
 });

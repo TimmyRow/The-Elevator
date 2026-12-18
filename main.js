@@ -8,14 +8,25 @@ import {initPlatform,gameplay,midgame} from './platform.js';
 
 const $=id=>document.getElementById(id),canvas=$('view'),menu=$('menu');
 const touch=matchMedia('(any-pointer:coarse)').matches;
-const saveKey='elevator-campaign-v2';
+const encore=new URLSearchParams(location.search).get('chapter')==='2';
+const saveKey=encore?'elevator-skyline-v1':'elevator-campaign-v2';
+const recordKey=encore?'elevator-skyline-time-v1':'elevator-time-v3';
+const start=()=>({...run(),index:encore?25:0});
+function initialRun(){
+  const current=read(saveKey);
+  if(current)return restore(current);
+  // The original campaign only retained the finish time after the Warden.
+  const legacy=Number(read('elevator-time-v2'));
+  if(!encore&&Number.isFinite(legacy)&&legacy>0)return {...run(),index:25,time:legacy};
+  return start();
+}
 const number=()=>String(s.index+1).padStart(2,'0');
 function read(key){try{return localStorage.getItem(key)}catch{return null}}
 function save(){
   try{localStorage.setItem(saveKey,JSON.stringify(s));return true}catch{return false}
 }
 const keys=new Set();
-let s=restore(read(saveKey)),f,v,audio,muted=read('elevator-muted')==='1',last=0,hit=0,reset=false;
+let s=initialRun(),f,v,audio,muted=read('elevator-muted')==='1',last=0,hit=0,reset=false;
 let moveId,lookId,lx,ly,mx=0,mz=0,fire=false,jump=false;
 const icon=(id,g)=>$(id).replaceChildren(createElement(g));
 icon('sound',muted?VolumeX:Volume2);icon('pause',Pause);icon('jump',ArrowBigUp);icon('fire',Crosshair);
@@ -34,6 +45,7 @@ function tone(start,end,time,delay=0,type='sine',level=.062){
 }
 function event(type,data){
   v.effect(type,data);
+  if(type==='tick')tone(550,720,.19);
   if(type==='fire')tone(760,61,.24,0,'triangle',.116);
   if(type==='hit'||type==='pop'){hit=f.clock+.14;tone(180,23,.37,0,'triangle',.18)}
   if(type==='jump')tone(214,640,.21);
@@ -44,7 +56,7 @@ function event(type,data){
   if(type==='won'||type==='clear')[440,552,659,880].forEach((n,i)=>tone(n,n,.7,i*.09));
   if(type==='checkpoint'){save();return}
   if(type==='clear')save();
-  if(type==='won'){try{localStorage.removeItem(saveKey)}catch{}}
+  if(type==='won'){try{localStorage.setItem(saveKey,JSON.stringify(start()))}catch{}}
   if(type==='clear'||type==='lost'||type==='won')openMenu();
 }
 function clear(){
@@ -55,6 +67,9 @@ function enter(){
   clear();f?.dispose();hit=0;f=new Floor(s,event,touch);v.set(f);
   $('num').textContent='Floor '+number();
   $('name').textContent=f.info.name;
+  $('fire').hidden=$('cross').hidden=!f.armed;
+  $('help').lastElementChild.hidden=!f.armed;
+  $('jump').hidden=f.spec.mode==='range';
   $('hearts').replaceChildren(...Array.from({length:s.hearts},()=>createElement(Heart)));
   $('bar').hidden=!f.spec.boss;
   $('notice').hidden=!s.part;
@@ -81,6 +96,20 @@ function hud(){
     if(!e.hp&&f.gate)goal='Clear the remaining drones';
   }
   if(!f.gate&&(f.enemies.length||f.spec.route||f.spec.duration))goal=f.checkpoint?'Enter the save lift':'Enter the exit lift';
+  const tr=f.trial;
+  const cue=$('cue');
+  cue.hidden=!tr||tr.done||!tr.cue;
+  if(tr?.done)goal=f.checkpoint?'Enter the save lift':'Enter the exit lift';
+  if(!cue.hidden){
+    if(cue.firstChild.textContent!==tr.cue)cue.firstChild.textContent=tr.cue;
+    cue.dataset.phase=tr.phase;
+    cue.lastChild.hidden=!tr.started;
+    if(tr.started){
+      cue.lastChild.style.transform='scaleX('+Math.max(0,tr.left/tr.beat)+')';
+      goal+='  '+tr.progress+' / '+(f.spec.rounds||f.spec.sequence.length);
+    }
+    $('notice').hidden=true;
+  }
   const timer=f.limit||f.spec.duration;
   $('timer').hidden=!timer||timer<=f.time;
   if(timer>f.time){
@@ -93,12 +122,14 @@ function hud(){
   $('pointer').hidden=Math.abs(a)<.64;
   $('pointer').style.transform='translateY(-100%) rotate('+a+'rad)';
 }
+function offered(u){return s.index<24||u.key!=='power'}
 function shop(){
   $('desc').textContent=s.coins+' coins  ·  Next: '+floors[s.index+1].name;
   $('shop').replaceChildren(...upgrades.map((u,i)=>{
     const b=document.createElement('button'),name=document.createElement('span'),detail=document.createElement('em'),cost=document.createElement('b');
     name.textContent=u.name;detail.textContent=u.desc;cost.textContent=s[u.key]>=u.max?'Max':price(s,u)+' coins';
     name.append(detail);b.append(createElement([Zap,Heart,ChevronsUp][i]),name,cost);
+    b.hidden=!offered(u);
     b.disabled=s[u.key]>=u.max||s.coins<price(s,u);
     b.onclick=()=>{if(buy(s,i)){save();tone(531,1000,.24);shop()}};
     return b;
@@ -111,18 +142,18 @@ function openMenu(){
   const state=f.state;
   $('info').textContent='Floor '+number()+'  /  '+f.info.name;
   $('title').textContent={playing:'The Elevator',lost:'Try again',clear:'Floor clear',won:'Rooftop reached'}[state];
-  $('desc').textContent={playing:touch?'Drag to look. Use the arrow to jump and the crosshair to fire.':f.spec.goal,
-    lost:f.limit&&f.time>f.limit?'Time ran out.':f.p.hp?'The bridge gave way.':f.spec.goal,
+  $('desc').textContent={playing:touch&&f.armed?'Drag to look. Hold the crosshair to fire.':f.spec.goal,
+    lost:f.reason||(f.limit&&f.time>f.limit?'Time ran out.':f.p.hp?'The bridge gave way.':f.spec.goal),
     won:'Run time: '+s.time.toFixed(1)+' seconds  ·  '+s.coins+' coins'}[state]||'';
   if(state==='won'){
     try{
-      const best=Math.min(+(localStorage.getItem('elevator-time-v2')||Infinity),s.time);
-      localStorage.setItem('elevator-time-v2',String(best));
+      const best=Math.min(+(localStorage.getItem(recordKey)||Infinity),s.time);
+      localStorage.setItem(recordKey,String(best));
       $('desc').textContent+='  ·  Best: '+best.toFixed(1)+'s';
     }catch{}
   }
   $('help').hidden=state!=='playing'||touch;
-  $('shop').hidden=state!=='clear'||upgrades.every(u=>s[u.key]>=u.max);
+  $('shop').hidden=state!=='clear'||upgrades.every(u=>!offered(u)||s[u.key]>=u.max);
   if(state==='clear')shop();
   $('go').textContent={playing:'Resume',lost:s.part?'Retry checkpoint':'Retry floor',clear:'Ride up',won:'New run'}[state];
   $('reset').hidden=state==='clear'||state==='won';$('reset').textContent='Restart run';
@@ -142,13 +173,13 @@ $('go').onclick=async()=>{
     }
     s.index++;s.part=0;s.shop=false;save();
   }
-  if(f.state==='won'){s=run();save()}
+  if(f.state==='won'){s=start();save()}
   if(f.state!=='playing')enter();
   resume();
 };
 $('reset').onclick=()=>{
   if(!reset){reset=true;$('reset').textContent='Confirm restart';return}
-  s=run();save();enter();resume();
+  s=start();save();enter();resume();
 };
 $('sound').onclick=()=>{
   muted=!muted;try{localStorage.setItem('elevator-muted',muted?'1':'0')}catch{}
@@ -184,7 +215,7 @@ canvas.onpointerdown=e=>{
   if(!document.pointerLockElement){
     startLook(e);try{canvas.requestPointerLock?.()?.catch(()=>{})}catch{}
   }
-  if(e.button===0){fire=true;f.fire()}
+  if(e.button===0&&f.armed){fire=true;f.fire()}
 };
 canvas.onpointermove=$('fire').onpointermove=e=>{
   if(!f||menu.open||document.pointerLockElement||lookId!==e.pointerId)return;
@@ -215,7 +246,7 @@ function frame(now){
   const dt=clamp((now-last)/1000,0,.095);last=now;
   if(menu.open||dt<=0)return;
   look(down('ArrowRight')-down('ArrowLeft'),down('ArrowDown')-down('ArrowUp'),dt*1.86);
-  const input={x:mx+down('KeyD')-down('KeyA'),z:mz+down('KeyW')-down('KeyS'),jump,fire:fire||keys.has('KeyF')};
+  const input={x:mx+down('KeyD')-down('KeyA'),z:mz+down('KeyW')-down('KeyS'),jump,fire:f.armed&&(fire||keys.has('KeyF'))};
   const count=Math.ceil(dt*60);
   if(f.clock>.61){
     for(let i=0;i<count;i++){f.tick(dt/count,input);input.jump=false}

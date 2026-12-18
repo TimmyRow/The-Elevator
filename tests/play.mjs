@@ -22,7 +22,7 @@ try{
     assert.ok(colors.size>100,'blank or flat frame');
     if(mobile){
       await page.locator('#jump').tap();
-      await page.locator('#fire').tap();
+      assert.ok(await page.locator('#fire').isHidden());
       const stick=await page.locator('#stick').boundingBox();
       const cdp=await page.context().newCDPSession(page);
       await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:stick.x+55,y:stick.y+15}]});
@@ -68,6 +68,22 @@ try{
       await snap('boss');
       await page.locator('#pause').tap();
       assert.ok(await page.locator('#menu').isVisible());
+    }
+    if(width===390){
+      const chapter=new URL(url);chapter.searchParams.set('chapter','2');
+      await page.goto(chapter.href);
+      await page.waitForSelector('#cover',{state:'hidden'});
+      assert.equal(await page.locator('#num').textContent(),'Floor 26');
+      assert.ok(await page.locator('#fire').isHidden());
+      await page.evaluate(()=>localStorage.setItem('elevator-skyline-v1',JSON.stringify({
+        index:29,part:0,coins:9,time:100,power:0,hearts:4,boots:0
+      })));
+      await page.reload();await page.waitForSelector('#cover',{state:'hidden'});
+      await page.waitForTimeout(1800);
+      assert.equal(await page.locator('#name').textContent(),'Bullseye');
+      await page.locator('#fire').tap();
+      await page.waitForFunction(()=>document.getElementById('cash').textContent==='10',null,{timeout:9000});
+      assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('elevator-campaign-v2')).index),24);
     }
     assert.deepEqual(errors,[]);
     console.log(width,height,'ok',colors.size,'colors,',changes,'changed samples');

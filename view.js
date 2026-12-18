@@ -1,5 +1,6 @@
 import * as T from 'three';
 import {Art,group,rng,dispose} from './art.js';
+import {arcade} from './arcade.js';
 import {clamp} from './game.js';
 
 const ink=0x18243b,navy=0x303553,brass=0xd58c39,gold=0xffcd5d,trim=0xffeec6,red=0xea4937,green=0x127873,mint=0x61ffe1;
@@ -90,7 +91,7 @@ function island(a,x,z,r,h,rand){
 function backdrop(scene,f){
   const {kind,length:L}=f;
   const a=new Art(),rand=rng(717+f.s.index*71+f.s.part),sky=kind==='cloud',fire=kind==='laser',night=kind==='boss'||kind==='hunt'||kind==='storm';
-  const haze=night?0x685397:fire?0xff9d63:0xffebcc;
+  const haze=kind==='arcade'?0xffd0ab:night?0x685397:fire?0xff9d63:0xffebcc;
   scene.fog=new T.FogExp2(haze,.015);
   const dome=new T.Mesh(new T.SphereGeometry(125,36,20),new T.ShaderMaterial({
     side:T.BackSide,depthWrite:false,
@@ -123,7 +124,19 @@ function backdrop(scene,f){
     }else{
       for(let j=0;j<2+L/5;j++){
         const x=s*(9+rand()*4),z=2-j*5,h=rand()*13+5;
-        if(kind==='hunt'){
+        if(kind==='arcade'){
+          const c=[0x205674,0x343369,0x285e71][j%3];
+          a.box(c,x,h/2-6,z,4.5,h+10,4.44);
+          a.box(ink,x,h-1,z,4.67,.6,4.59);
+          a.box(f.info.tint,x,h-.67,z,4.71,.19,4.63);
+          a.box(c,x,h,z,2.6,2.05,2.4);
+          a.box(ink,x,h+2,z,.09,3,.09);
+          a.rock(gold,x,h+3.5,z,.18,.2,.18);
+          for(let n=0;n<12;n++){
+            const light=(n+j)%3===0?0xffbe53:0x66e1e5;
+            a.box(light,x,h-n*1.06-1.98,z,4.55,.32,4.49);
+          }
+        }else if(kind==='hunt'){
           a.cyl(j%2?0x2ad5e6:0xae63ef,x,h*.55-5,z,1.62,.62,h,5);
           a.cyl(j%2?0x86fff5:0xef9cfa,x,h*1.05-3,z,.02,1.62,4,5);
         }else{
@@ -316,6 +329,7 @@ function stage(f){
     a.mesh(root);b.mesh(root,true);
     updates.push(()=>{root.position.z=beam.z});
   }
+  if(f.trial)arcade(scene,f,label,updates);
   const bolts=[];
   const pulse=new T.IcosahedronGeometry(.223,1),fire=new T.MeshBasicMaterial({color:0xff421c});
   const debris=new T.BoxGeometry(.069,.13,.065),light=new T.MeshBasicMaterial({color:mint});
@@ -375,7 +389,7 @@ export function view(canvas){
       slow=dt>.04?slow+1:Math.max(0,slow-1);
       if(slow>28&&quality>.74){quality-=.14;slow=0;resize()}
       world.update(camera,dt);
-      renderer.clear();renderer.render(world.scene,camera);drawGun(renderer,f.p,f.clock);
+      renderer.clear();renderer.render(world.scene,camera);if(f.armed)drawGun(renderer,f.p,f.clock);
     }
   };
 }

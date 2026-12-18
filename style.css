@@ -133,3 +133,21 @@ p{margin:12px 0;color:#e8faff}
  #goal{top:64px;max-width:57%}
  #notice{top:118px}
 }
+
+#cue{left:50%;top:calc(var(--edge) + 59px);transform:translateX(-50%);padding:6px 18px 9px;background:#142238ef;box-shadow:0 2px 5px #06152f45;border-radius:6px;color:#fff1bd;font:800 22px/1.2 'Barlow Condensed',sans-serif;white-space:pre;text-align:center}
+#cue[data-phase=stop]{background:#a9142d;color:white}
+#cue[data-phase=wait]{background:#ffca51;color:#252046}
+#cue i{display:block;position:absolute;height:4px;bottom:0;left:0;width:100%;background:#59fbd8;transform-origin:left}
+@media(max-width:760px){
+  #cue{font-size:19px;top:calc(130px + env(safe-area-inset-top))}
+}
+@media(max-height:510px){
+  #cue{top:55px;font-size:18px;padding:4px 15px 7px}
+}
+@media(max-height:510px) and (max-width:760px){
+  #cue{top:103px}
+}
+@media(any-pointer:coarse){
+  #mobile #fire[hidden],#mobile #jump[hidden]{display:none}
+  #mobile:has(#jump[hidden]) #fire{bottom:calc(33px + env(safe-area-inset-bottom));right:max(28px,env(safe-area-inset-right));height:82px;width:82px}
+}

@@ -2,7 +2,9 @@
 
 [Play The Elevator](https://timmyrow.github.io/The-Elevator/)
 
-Climb 25 floors across 48 sections. Collect crystals, race collapsing bridges, dodge laser gates and fight the Warden. Spend coins on damage, max hearts and jump height. The current floor, checkpoint, inventory and best finish time are stored in this browser.
+[Start the Skyline chapter at floor 26](https://timmyrow.github.io/The-Elevator/?chapter=2) with a separate save.
+
+Climb 50 floors. Collect crystals, race collapsing bridges, dodge laser gates and fight the Warden. Beyond the Warden, solve logic doors, memorize routes, outrun a boulder and play target games. Spend coins on damage, max hearts and jump height. The current floor, checkpoint, inventory and best finish time are stored in this browser.
 
 ## Controls
 

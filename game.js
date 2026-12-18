@@ -1,4 +1,5 @@
 import R from '@dimforge/rapier3d-compat';
+import {Trial} from './trials.js';
 import {floors} from './floors.js';
 
 export const upgrades=[
@@ -67,7 +68,7 @@ export class Floor{
         this.walls.push({base,x:base,z,width:spec.width||3.55});
         this.gem(base,z-1.45);
       });
-      else for(let i=0;i<5;i++)this.gem(0,-3-i*(L-6)/4);
+      else if(!spec.mode||['signal','roll','spin'].includes(spec.mode))for(let i=0;i<5;i++)this.gem(0,-3-i*(L-6)/4);
       if(spec.count)for(let i=0;i<spec.count;i++)this.enemy((i%2?1:-1)*2,-5-i*(L-10)/(spec.count-1),4+Math.floor(s.index/3));
       if(spec.boss){
         this.enemy(0,-20,spec.hp,true);
@@ -75,6 +76,8 @@ export class Floor{
       }
     }
     for(const depth of spec.beams||[])this.beams.push({base:-depth,z:-depth});
+    this.trial=spec.mode?new Trial(this):null;
+    this.armed=!!this.enemies.length||spec.mode==='range';
     this.gate=this.block(0,2,-L,6,6,.16);
     this.body=this.world.createRigidBody(R.RigidBodyDesc.dynamic().setTranslation(0,.35,this.p.z).lockRotations().setCcdEnabled(true));
     this.world.createCollider(R.ColliderDesc.ball(.35).setFriction(0),this.body);
@@ -94,6 +97,7 @@ export class Floor{
   }
   get target(){
     const p=this.p;
+    if(this.trial?.target)return this.trial.target;
     if(this.spec.walls){
       const gap=this.walls.find(w=>w.z<p.z);
       if(gap)return gap;
@@ -101,15 +105,16 @@ export class Floor{
     return this.remaining.sort((a,b)=>dist(p,a)-dist(p,b))[0]??{x:0,z:-this.length-2};
   }
   checkGate(){
-    if(!this.gate||this.remaining.length||this.time<this.spec.duration)return;
+    if(!this.gate||this.trial?.locked||this.remaining.length||this.time<this.spec.duration)return;
     this.world.removeCollider(this.gate,true);this.gate=null;
     if(this.time)this.emit('unlock');
   }
   fire(){
     const p=this.p;
-    if(p.cool>0||this.state!=='playing')return;
+    if(!this.armed||p.cool>0||this.state!=='playing')return;
     this.active=true;
     p.kick=1;p.cool=.185;
+    if(this.trial)return this.trial.fire();
     const hits=[];
     for(const e of this.enemies){
       if(!e.hp)continue;
@@ -197,7 +202,7 @@ export class Floor{
     if(jumping){p.ground=0;this.emit('jump')}
     const vel=this.body.linvel(),grip=this.spec.ice?1-Math.exp(-dt*5.3):1;
     this.body.setLinvel({
-      x:vel.x+((input.x*cos+input.z*sin)*speed-vel.x)*grip,
+      x:vel.x+((input.x*cos+input.z*sin)*speed+(this.trial?.wind||0)-vel.x)*grip,
       y:jumping?8.6*Math.sqrt(1+this.s.boots*.1):vel.y,
       z:vel.z+((input.x*sin-input.z*cos)*speed-vel.z)*grip
     },true);
@@ -221,6 +226,8 @@ export class Floor{
         g.taken=true;this.earn++;this.emit('coin');this.checkGate();
       }
     }
+    this.trial?.tick(dt,input);
+    if(this.state!=='playing')return;
     this.hazards(dt);
     if(this.state!=='playing')return;
     for(const [i,e] of this.enemies.entries()){
