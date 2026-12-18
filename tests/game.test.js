@@ -209,3 +209,34 @@ test('Twin Suns can undo a one-sided move without losing the previous step',()=>
   assert.equal(r.history.length,0);
   f.dispose();
 });
+
+test('Hot Wire takeoff marks clear each beam and collect all five coins',()=>{
+  for(const hz of [30,60,120]){
+    const f=new Floor({...run(),index:2});
+    for(let i=0;i<10*hz&&f.state==='playing';i++){
+      const jump=f.beams.some(b=>f.p.z-b.z<=2.36&&f.p.z-b.z>2.1);
+      f.tick(1/hz,{x:0,z:1,jump});
+    }
+    assert.equal(f.state,'clear');assert.equal(f.p.hp,4);assert.equal(f.s.coins,5);
+    f.dispose();
+  }
+});
+test('Drone Dock awards its ten coins only through drone hits',()=>{
+  const f=new Floor({...run(),index:3});
+  assert.equal(f.gems.length,0);
+  play(f);assert.equal(f.state,'clear');assert.equal(f.s.coins,10);
+  f.dispose();
+});
+test('High Rise trims overhangs but preserves the entire block on a perfect landing',()=>{
+  const f=new Floor({...run(),index:4});
+  const r=f.ride;
+  for(let i=0;i<180&&r.x<-.17;i++)tick(f);
+  tick(f,{tap:true});
+  assert.equal(r.streak,1);assert.equal(r.tower.at(-1).w,r.tower[0].w);
+  for(let i=0;i<180&&r.x< -1;i++)tick(f);
+  const delta=r.x;
+  tick(f,{tap:true});
+  assert.equal(r.streak,0);assert.equal(r.tower.at(-1).trim.delta,delta);
+  assert.equal(r.tower.at(-1).w,r.tower[0].w-Math.abs(delta));
+  f.dispose();
+});

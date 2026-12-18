@@ -1,3 +1,4 @@
+import {opening} from './opening.js';
 import {rideView} from './ride-view.js';
 import * as T from 'three';
 import {Art,group,rng,dispose} from './art.js';
@@ -141,6 +142,7 @@ function backdrop(scene,f){
           a.cyl(j%2?0x2ad5e6:0xae63ef,x,h*.55-5,z,1.62,.62,h,5);
           a.cyl(j%2?0x86fff5:0xef9cfa,x,h*1.05-3,z,.02,1.62,4,5);
         }else{
+          if(f.spec.setting==='dock')continue;
           a.cyl(navy,x,h*.5-7,z,1.6,1.6,h+10,12);
           for(let k=0;k<5;k++)a.cyl(k%2?ink:fire?0xff5d21:0x38cacf,x,h-k*.71,z,1.72,1.72,.32,12);
           a.cyl(ink,x,h+3,z,.046,.082,4);
@@ -169,8 +171,11 @@ function backdrop(scene,f){
     }
   }else{
     a.box(ink,0,-.34,-L*.5,11,.63,L);
+    const paving={
+      vault:[0x212047,0x333169],foundry:[0x3e333d,0x503c44],dock:[0x2e5b72,0x33657c]
+    }[f.spec.setting]??(f.spec.ice?[0x67cfea,0x97ceef]:[0x414767,0x525b75]);
     for(let j=0;j<L/3;j++)for(let k=-2;k<=2;k++){
-      a.box(f.spec.ice?((k+j)%2?0x67cfea:0x97ceef):((k+j)%2?0x414767:0x525b75),k*2.19,-.05,-1.5-j*3,2.135,.1,2.95);
+      a.box(paving[(k+j)&1],k*2.19,-.05,-1.5-j*3,2.135,.1,2.95);
       a.box(0x95afc9,k*2.19,.006,-j*3-.29,.37,.01,.06);
     }
     for(const s of [-1,1]){
@@ -225,12 +230,13 @@ function stage(f){
   const scene=new T.Scene(),sky=backdrop(scene,f);
   const start=lift(scene,0,f.s.index+1,true),end=lift(scene,-f.length,f.s.index+1,false,f.checkpoint);
   const a=new Art(),b=new Art(),updates=[];
-  let opening=0;
+  opening(scene,f,updates);
+  let aperture=0;
   updates.push((dt,t)=>{
-    opening=clamp(opening+dt*(f.gate?-1.55:1.55),0,1);
+    aperture=clamp(aperture+dt*(f.gate?-1.55:1.55),0,1);
     for(let i=0;i<2;i++){
       start[i].position.x=(2*i-1)*(1.19+2.29*clamp(t*1.55,0,1));
-      end[i].position.x=(2*i-1)*(1.19+2.29*opening);
+      end[i].position.x=(2*i-1)*(1.19+2.29*aperture);
     }
   });
   for(const [i,tile] of f.tiles.entries()){
@@ -265,7 +271,11 @@ function stage(f){
   for(const [i,gem] of f.gems.entries()){
     const root=group(scene,gem.x,1,gem.z);
     if(f.kind==='hunt'){
-      for(const s of [-1,1])a.cyl(s===1?0x75ffff:0x149edf,0,s*.27,0,.008,.374,.54,6,s===1?0:Math.PI);
+      for(let k=0;k<6;k++){
+        const rim=i=>[.39*Math.sin(i*Math.PI/3),0,.39*Math.cos(i*Math.PI/3)];
+        a.tri([0x56ffff,0xd9ffff,0x45e4ff][k%3],rim(k),rim(k+1),[0,.61,0]);
+        a.tri([0x148aff,0x0bcde9,0x527dff][k%3],rim(k),rim(k+1),[0,-.56,0]);
+      }
     }else{
       tube(a,brass,0,0,0,.39,.132,16);
       for(const s of [-1,1]){
@@ -280,7 +290,7 @@ function stage(f){
     a.mesh(root,true);
     updates.push((dt,t)=>{
       root.visible=!gem.taken;root.rotation.y=.91*Math.sin(t*2+i);
-      root.position.y=1.05+Math.sin(t*3+i)*.115;
+      root.position.y=gem.y+Math.sin(t*3+i)*.115;
     });
   }
   for(const e of f.enemies){
@@ -355,7 +365,7 @@ function stage(f){
       if(event==='coin'&&e){
         for(let i=0;i<12;i++){
           const theta=i*Math.PI/6;
-          particle(e.x,1.07,e.z,Math.cos(theta)*2,1.45+Math.sin(theta)*2,-1.7,.32,f.kind==='hunt'?light:shine);
+          particle(e.x,e.y,e.z,Math.cos(theta)*2,1.45+Math.sin(theta)*2,-1.7,.32,f.kind==='hunt'?light:shine);
         }
       }
       if(event==='fire'){

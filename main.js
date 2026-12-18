@@ -91,6 +91,11 @@ function event(type,data){
     const pitch=[330,415,494,659][Number(type.at(-1))];
     tone(pitch,pitch,.64,0,'triangle',.18);
   }
+  if(type==='perfect'){
+    const pitch=440*2**(Math.min(8,f.ride.streak)/12);
+    tone(pitch,pitch,.34);tone(pitch*1.5,pitch*1.5,.45,.075);
+  }
+  if(type==='stack')tone(185,67,.39,0,'triangle',.14);
   if(type==='tick')tone(550,720,.19);
   if(type==='fire')tone(760,61,.24,0,'triangle',.116);
   if(type==='hit'||type==='pop'){hit=f.clock+.14;tone(180,23,.37,0,'triangle',.18)}
@@ -98,7 +103,10 @@ function event(type,data){
   if(type==='coin'&&data&&!reducedMotion.matches){
     $('cash').animate([{transform:'scale(1.33)',color:'#fff'},{transform:'scale(1)'}],{duration:240});
   }
-  if(type==='coin'||type==='unlock'){tone(712,820,.13);tone(1120,1318,.31,.085)}
+  if(type==='coin'&&f.spec.setting==='vault'){
+    const pitch=[392,440,494,587,659,784,880][f.gems.length-f.remaining.length-1];
+    tone(pitch,pitch,.44);tone(pitch*2,pitch*2,.6,.05,'sine',.04);
+  }else if(type==='coin'||type==='unlock'){tone(712,820,.13);tone(1120,1318,.31,.085)}
   if(type==='hurt'||type==='lost')tone(265,39,.62,0,'triangle',.22);
   if(type==='drop')tone(87,28,.42,0,'triangle');
   if(type==='bolt')tone(335,80,.32,0,'sawtooth',.021);

@@ -26,10 +26,10 @@ const jumpRope=(rounds,extra={})=>trial('rope','Jump the skipping rope',30,{roun
 const ride=(name,tint,game,goal,theme,sections)=>floor(name,tint,
   ...Array.from({length:sections},(_,round)=>({kind:'ride',game,goal,theme,round})));
 export const floors=[
-  floor('Skybreak',0x178bfa,bridge(left)),
-  floor('Crystal Vault',0x391372,gems([-2,2,-3,3,-2,2,0])),
-  floor('Hot Wire',0xce4140,lasers([5,12,19,26])),
-  floor('Drone Dock',0x1b8dbc,drones(5)),
+  floor('Skybreak',0x178bfa,bridge(left,{setting:'festival'})),
+  floor('Crystal Vault',0x391372,gems([-2,2,-3,3,-2,2,0],{setting:'vault'})),
+  floor('Hot Wire',0xce4140,lasers([5,12,19,26],{setting:'foundry'})),
+  floor('Drone Dock',0x1b8dbc,drones(5,{setting:'dock'})),
   ride('High Rise',0x761652,'stack','Stack the moving blocks','sky',1),
   floor('Sidewinder',0x0c9175,dodge([-3,3,-3,3,0],{length:39})),
   ride('Wet Paint',0x2a77f1,'paint','Paint every tile once','island',1),

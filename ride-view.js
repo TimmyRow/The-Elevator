@@ -170,6 +170,57 @@ export function rideView(f){
       }
     }
   }
+  function highRise(){
+    const last=r.tower.at(-1),h=-3.76+r.tower.length*.78;
+    // Construction crane behind the stack, with a travelling hook.
+    const mast=4.47,beam=Math.max(4.78,h+1.92);
+    for(const s of [-1,1]){
+      box(mast+s*.34,beam-11,-2.8,.12,22,0xe28522);
+      box(-.34,beam+s*.19,-2.86,11.55,.13,gold);
+      line(r.x+s*.14,beam-.28,r.x+s*.14,h+.78,-1,.048,ink);
+      line(r.x,h+.87,r.x+s*last.w*.41,h+.36,-1,.063,ink);
+    }
+    range(21,i=>line(mast-.32,beam-i-1,mast+.32,beam-i,-2.9,.12,gold));
+    range(21,i=>line(-6+i*.55,beam-.18,-5.45+i*.55,beam+.18,-2.87,.1,0xe28522));
+    box(mast,beam-.58,-2.1,1.26,1.11,0xd5812c);
+    box(mast,beam-.58,-1.86,1.1,.71,ink);
+    box(mast-.16,beam-.52,-1.67,.6,.44,blue);
+    box(r.x,beam,-1,1.01,.57,ink);
+    box(r.x,beam,-.8,.73,.36,gold);
+    box(r.x,h+.83,-.5,.55,.31,gold);
+    box(0,-10.15,-.1,6.1,12,ink);
+    for(const s of [-1,1]){
+      box(s*2.86,-10.1,.19,.13,11.42,0x4a5c79);
+      box(s*2.53,-10.1,.19,.06,11.42,0x4a5c79);
+    }
+    range(6,i=>box(0,-5.21-i*1.22,.22,4.3,.55,i%2?0x314569:0x2b3955));
+    box(0,-4.29,.1,6.2,.25,0x3e4a72);
+    function block(x,y,w,i,cap){
+      const color=[0xed5147,0x20afd7,0xfba531,0x13bf9c,0xa071fa][i%5];
+      box(x,y,.12,w,.74,color,.76);
+      box(x,y+.32,.56,w,.09,cap?yellow:white);
+      box(x,y-.32,.56,w,.09,ink);
+      const windows=Math.floor(w/.54);
+      for(let n=0;n<windows;n++){
+        const u=x+(n-(windows-1)*.5)*w/windows;
+        box(u,y,.63,.34,.41,ink);
+        box(u,y+.049,.76,.23,.25,(n+i)%4===0?yellow:0x619bc9);
+      }
+    }
+    r.tower.forEach((o,i)=>block(o.x,-3.76+i*.78,o.w,i,o.perfect));
+    if(r.score<r.need)block(r.x,h,last.w,r.tower.length,Math.abs(r.x-last.x)<=r.snap);
+    const age=r.time-(last.at??-1);
+    if(age<.72&&!still){
+      if(last.perfect){
+        for(const s of [-1,1])range(3,i=>{
+          prize(last.x+s*(last.w/2+age*(1+i*.56)),h-.78+age*(i*2+2)-5*age*age,1.13,.23*(1-age/.72));
+        });
+      }else{
+        const d=last.trim;
+        box(d.x+Math.sign(d.delta)*age,h-.78-12*age*age,1.1,Math.abs(d.delta),.7,0xe56037,.64,-d.delta*age*1.33);
+      }
+    }
+  }
   function action(){
     const {x,y,time:t,items}=r;
     if(m==='fuel'){
@@ -216,14 +267,7 @@ export function rideView(f){
       }
       halo(0,0,.5,1.64,lit?teal:white);
     }
-    if(m==='stack'){
-      box(0,-7.41,-.1,6.1,6.56,ink);
-      [...r.tower,{x,w:r.tower.at(-1).w}].forEach((o,i)=>{
-        const h=-3.76+i*.78;
-        box(o.x,h,.12,o.w,.74,palette[i%6],.76);
-        for(let n=1;n<o.w/.55;n++)box(o.x-o.w/2+.55*n,h,.62,.24,.33,ink);
-      });
-    }
+    if(m==='stack')highRise();
     if(m==='catch'){
       box(0,-4.16,0,12,.32,ink);
       for(const o of items){
@@ -402,6 +446,10 @@ export function rideView(f){
     const pad=w<=760?h<=510?112:174:h<=510?89:123;
     unit=Math.min(w/11.8,(h-pad-6)/9.9);
     cx=w/2;cy=(h+pad)/2;
+    if(m==='stack'){
+      unit=Math.min(w/12.4,(h-pad)/10.6);
+      cy+=unit*.54;
+    }
     if(m==='twins'){
       const controls=document.getElementById('sunPad').getBoundingClientRect();
       const wide=matchMedia('(min-aspect-ratio:5/4)').matches;

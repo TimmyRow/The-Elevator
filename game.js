@@ -76,7 +76,12 @@ export class Floor{
         this.walls.push({base,x:base,z,width:spec.width||3.55});
         this.gem(base,z-1.45);
       });
-      else if(!spec.mode||['signal','roll','spin'].includes(spec.mode))for(let i=0;i<5;i++)this.gem(0,-3-i*(L-6)/4);
+      else if(spec.setting==='foundry'){
+        for(const z of spec.beams)this.gem(0,-z,2.23);
+        this.gem(0,-L+1);
+      }else if(spec.setting!=='dock'&&(!spec.mode||['signal','roll','spin'].includes(spec.mode))){
+        for(let i=0;i<5;i++)this.gem(0,-3-i*(L-6)/4);
+      }
       if(spec.count)for(let i=0;i<spec.count;i++)this.enemy((i%2?1:-1)*2,-5-i*(L-10)/(spec.count-1),4+Math.floor(s.index/3));
       if(spec.boss){
         this.enemy(0,-20,spec.hp,true);
@@ -95,7 +100,7 @@ export class Floor{
   block(x,y,z,w,h,d){
     return this.world.createCollider(R.ColliderDesc.cuboid(w/2,h/2,d/2).setTranslation(x,y,z).setFriction(0));
   }
-  gem(x,z){this.gems.push({x,z,taken:false})}
+  gem(x,z,y=1.05){this.gems.push({x,z,y,taken:false})}
   enemy(x,z,hp,boss=false){
     this.enemies.push({x,z,y:boss?2.65:1.65,base:x,hp,max:hp,boss,cool:2+this.enemies.length*.43,flash:0});
   }
@@ -137,7 +142,9 @@ export class Floor{
     e.hp=Math.max(0,e.hp-1-this.s.power);e.flash=.14;
     this.emit(e.hp?'hit':'pop',e);
     if(!e.hp){
-      this.earn++;this.shots=this.shots.filter(a=>a.owner!==e);
+      this.earn++;
+      if(this.spec.setting==='dock'){this.earn++;this.emit('coin',e)}
+      this.shots=this.shots.filter(a=>a.owner!==e);
       this.checkGate();
     }
   }
@@ -245,7 +252,7 @@ export class Floor{
       }
     }
     for(const g of this.gems){
-      if(!g.taken&&dist(g,p)<(this.touch?1.48:1.22)&&p.y>-.5){
+      if(!g.taken&&dist(g,p)<(this.touch?1.48:1.22)&&p.y>(g.y>2?.61:-.5)){
         g.taken=true;this.earn++;this.emit('coin',g);this.checkGate();
       }
     }

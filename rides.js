@@ -46,7 +46,7 @@ export class Ride{
     }
     if(m==='shutter'){this.need=3+k;this.flash=1.6+Math.random()*2.4}
     if(m==='stack'){
-      this.tower=[{x:0,w:5.2}];this.x=-3;this.need=9;this.phase=-1.55;
+      this.tower=[{x:0,w:5.2}];this.x=-3;this.need=9;this.snap=.21;this.streak=0;this.phase=-1.55;
     }
     if(m==='catch'){
       this.items=series(18,i=>({x:(seq[i%15]-1.5)*2.34,y:4+i*3.16,bomb:i%4===2}));
@@ -113,16 +113,26 @@ export class Ride{
     const horizontal=()=>clamp(a.down?steer(this.x,a.x,dt*13):this.x+dx*dt*8,-4.7,4.7);
     if(m==='stack'){
       const last=this.tower.at(-1);
-      this.phase+=dt*(1.34+.071*this.score);
-      this.x=3.32*Math.sin(this.phase);
       if(a.tap){
-        const w=last.w-Math.abs(this.x-last.x);
+        // Judge the position the player actually saw, before advancing the oscillator.
+        const delta=this.x-last.x,perfect=Math.abs(delta)<=this.snap;
+        const w=perfect?last.w:last.w-Math.abs(delta);
         if(w<.22)return this.fail('The block missed the tower.');
-        this.tower.push({x:(this.x+last.x)/2,w});
+        const x=perfect?last.x:last.x+delta/2;
+        const trim={x:x+Math.sign(delta)*last.w/2,delta};
+        this.tower.push({x,w,perfect,trim,at:t});
+        this.streak=perfect?this.streak+1:0;
         this.phase=this.score%2?1.55:-1.55;
         this.x=3.32*Math.sin(this.phase);
-        this.point();
+        this.score++;this.sound(perfect?'perfect':'stack');
+        if(this.score>=this.need)this.win();
+      }else{
+        this.phase+=dt*(1.34+.071*this.score);
+        this.x=3.32*Math.sin(this.phase);
       }
+      const streak=this.streak>1?'Perfect x'+this.streak:'Perfect';
+      this.cue=(this.streak?streak+'  ·  ':'')+this.score+' / '+this.need;
+      return;
     }
     if(m==='catch'){
       this.x=horizontal();
