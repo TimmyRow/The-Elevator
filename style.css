@@ -217,3 +217,17 @@ p{margin:12px 0;color:#e8faff}
 @media(min-aspect-ratio:5/4) and (max-height:480px){
   #sunPad{bottom:max(18px,env(safe-area-inset-bottom))}
 }
+
+#vitals,#points,#trophy,#tally{display:flex;align-items:center}
+#points{gap:5px;padding:3px 9px;background:#112334e6;border-radius:6px;color:white;font:800 20px/1 'Barlow Condensed'}
+#trophy svg{color:var(--gold);width:17px;height:17px}
+#tally{justify-content:center;gap:18px;color:#c8deeb;font-size:17px}
+#tally b{color:var(--gold);font:800 21px 'Barlow Condensed';margin-left:3px}
+@media(max-width:910px),(max-height:540px){
+  #points{font-size:16px;padding:2px 6px;gap:4px}
+  #trophy svg{width:14px;height:14px}
+}
+@media(max-width:370px),(max-height:510px){
+  #tally{font-size:15px;gap:12px}
+  #tally b{font-size:17px}
+}

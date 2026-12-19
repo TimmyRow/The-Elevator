@@ -12,11 +12,12 @@ export const clamp=(v,a,b)=>Math.min(b,Math.max(v,a));
 export const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 export const phaseAngle=a=>Math.atan2(Math.sin(a),Math.cos(a));
 export const angle=(p,b)=>Math.atan2(b.x-p.x,p.z-b.z);
-export function run(){
-  return {index:0,part:0,power:0,hearts:3,hp:3,healthVersion:2,boots:0,coins:0,time:0,split:0,shop:false};
+const points=(sections,coins)=>100*sections+10*coins;
+export function run(bestScore=0){
+  return {index:0,part:0,score:0,bestScore,power:0,hearts:3,hp:3,healthVersion:2,boots:0,coins:0,time:0,split:0,shop:false};
 }
 export const price=(s,u)=>u.cost+5*(s[u.key]-(u.key==='hearts'?3:0));
-export function restore(json){
+export function restore(json,firstFloor=0){
   try{
     const s=JSON.parse(json);
     if(!s||!Number.isInteger(s.index)||!Number.isInteger(s.part)||!floors[s.index]?.parts[s.part])return run();
@@ -31,7 +32,12 @@ export function restore(json){
     const split=Number.isFinite(s.split)&&s.split>=0&&s.split<=s.time?s.split:(s.part||s.shop?null:0);
     // Older saves recorded only the maximum number of hearts.
     const hp=Number.isInteger(s.hp)?clamp(s.hp,1,s.hearts):s.hearts;
-    return {...s,hp,split,shop:!!s.shop&&s.index<floors.length-1};
+    const shop=!!s.shop&&s.index<floors.length-1;
+    // Old saves know completed sections and unspent coins, not lifetime spending.
+    const cleared=floors.slice(firstFloor,s.index).reduce((sum,f)=>sum+f.parts.length,0);
+    const score=Number.isSafeInteger(s.score)&&s.score>=0?s.score:points(cleared+s.part+Number(shop),s.coins);
+    const bestScore=Number.isSafeInteger(s.bestScore)?Math.max(score,s.bestScore):score;
+    return {...s,hp,split,shop,score,bestScore};
   }catch{return run()}
 }
 export function buy(s,i){
@@ -166,6 +172,8 @@ export class Floor{
   finish(state){
     if(this.state!=='playing')return;
     if(state==='clear'){
+      this.s.score+=points(1,this.earn);
+      this.s.bestScore=Math.max(this.s.score,this.s.bestScore);
       this.s.hp=this.p.hp;
       if(this.s.split!=null)this.s.split+=this.time;
       this.s.coins+=this.earn;this.s.time+=this.time;this.earn=0;

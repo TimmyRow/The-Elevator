@@ -1,6 +1,6 @@
 import './style.css';
 import R from '@dimforge/rapier3d-compat';
-import {createElement,ArrowUp,ArrowDown,ArrowLeft,ArrowRight,Undo2,Heart,Pause,Volume2,VolumeX,ArrowBigUp,Crosshair,Zap,ChevronsUp} from 'lucide';
+import {createElement,Trophy,ArrowUp,ArrowDown,ArrowLeft,ArrowRight,Undo2,Heart,Pause,Volume2,VolumeX,ArrowBigUp,Crosshair,Zap,ChevronsUp} from 'lucide';
 import {Floor,run,restore,price,upgrades,buy,clamp,phaseAngle,angle} from './game.js';
 import {floors} from './floors.js';
 import {view} from './view.js';
@@ -11,13 +11,14 @@ const touch=matchMedia('(any-pointer:coarse)').matches;
 const encore=new URLSearchParams(location.search).get('chapter')==='2';
 const saveKey=encore?'elevator-skyline-v1':'elevator-campaign-v2';
 const recordKey=encore?'elevator-skyline-time-v1':'elevator-time-v3';
-const start=()=>({...run(),index:encore?25:0});
+const firstFloor=encore?25:0;
+const start=(bestScore=0)=>({...run(bestScore),index:firstFloor});
 function initialRun(){
   const current=read(saveKey);
-  if(current)return restore(current);
+  if(current)return restore(current,firstFloor);
   // The original campaign only retained the finish time after the Warden.
   const legacy=Number(read('elevator-time-v2'));
-  if(!encore&&Number.isFinite(legacy)&&legacy>0)return {...run(),index:25,time:legacy};
+  if(!encore&&Number.isFinite(legacy)&&legacy>0)return restore(JSON.stringify({...run(),index:25,time:legacy,score:undefined}));
   return start();
 }
 const number=()=>String(s.index+1).padStart(2,'0');
@@ -71,6 +72,7 @@ for(const [id,glyph,d] of padKeys){
 }
 let moveId,lookId,lx,ly,mx=0,mz=0,fire=false,jump=false;
 function icon(id,g){$(id).replaceChildren(createElement(g))}
+icon('trophy',Trophy);
 icon('sound',muted?VolumeX:Volume2);icon('pause',Pause);icon('jump',ArrowBigUp);icon('fire',Crosshair);
 function startAudio(){
   if(!muted&&window.AudioContext){
@@ -115,7 +117,7 @@ function event(type,data){
   if(type==='won'||type==='clear')[440,552,659,880].forEach((n,i)=>tone(n,n,.7,i*.09));
   if(type==='checkpoint'){save();return}
   if(type==='clear')save();
-  if(type==='won'&&!pausedRun){try{localStorage.setItem(saveKey,JSON.stringify(start()))}catch{}}
+  if(type==='won'&&!pausedRun){try{localStorage.setItem(saveKey,JSON.stringify(start(s.bestScore)))}catch{}}
   if(type==='clear'||type==='lost'||type==='won')openMenu();
 }
 function clear(){
@@ -131,6 +133,7 @@ function enter(){
 function present(){
   hit=0;v.set(f);
   $('sunPad').hidden=f.ride?.mode!=='twins';
+  $('points').hidden=!!pausedRun;
   $('mobile').hidden=!!f.ride;
   document.body.classList.toggle('ride',!!f.ride);
   $('num').textContent=(pausedRun?'Replay ':'Floor ')+number();
@@ -148,6 +151,8 @@ function present(){
 function hud(){
   const p=f.p;
   Array.from($('hearts').children).forEach((el,i)=>el.classList.toggle('off',i>=p.hp));
+  const score=String(s.score);
+  if($('score').textContent!==score)$('score').textContent=score;
   const total=String(s.coins+f.earn);
   if($('cash').textContent!==total)$('cash').textContent=total;
   $('notice').hidden=!s.part||f.clock>2.55;
@@ -224,6 +229,9 @@ function openMenu(){
   if(document.pointerLockElement)document.exitPointerLock();
   const state=f.state;
   showRecord(state);
+  $('tally').hidden=!!pausedRun;
+  $('runScore').textContent=s.score;
+  $('highScore').textContent=s.bestScore;
   $('lift').hidden=true;
   $('info').textContent='Floor '+number()+'  /  '+f.info.name;
   $('title').textContent={playing:'The Elevator',lost:'Try again',clear:'Floor clear',won:'Rooftop reached'}[state];
@@ -309,7 +317,7 @@ $('go').onclick=async()=>{
     }
     s.index++;s.part=0;s.split=0;s.shop=false;save();
   }
-  if(f.state==='won'){s=start();save()}
+  if(f.state==='won'){s=start(s.bestScore);save()}
   if(f.state!=='playing')enter();
   if(ascending)openLift();
   resume();
@@ -317,7 +325,7 @@ $('go').onclick=async()=>{
 $('retry').onclick=()=>{enter();resume()};
 $('reset').onclick=()=>{
   if(!reset){reset=true;$('reset').textContent='Confirm restart';return}
-  s=start();save();enter();resume();
+  s=start(s.bestScore);save();enter();resume();
 };
 $('sound').onclick=()=>{
   muted=!muted;try{localStorage.setItem('elevator-muted',muted?'1':'0')}catch{}

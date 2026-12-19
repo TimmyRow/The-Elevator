@@ -95,6 +95,9 @@ try{
     assert.ok(await page.locator('#stick').isHidden());
     const health=()=>page.locator('#hearts svg:not(.off)').count();
     assert.equal(await health(),2);
+    const score=async()=>Number(await page.locator('#score').textContent());
+    const startingScore=await score();
+    assert.ok(startingScore>0);
     const ice=await snap('ice');
     const pad=width<=760?174:height<=510?89:123;
     const size=Math.min(width/11.8,(height-pad-6)/9.9);
@@ -105,10 +108,12 @@ try{
     }
     await page.waitForFunction(()=>JSON.parse(localStorage.getItem('elevator-campaign-v2')).part===1,null,{timeout:6500});
     assert.equal(await health(),2);
+    assert.equal(await score(),startingScore+150);
     const checkpoint=await snap('ice-checkpoint');
     await page.reload();await page.waitForSelector('#cover',{state:'hidden'});
     assert.equal(await page.locator('#cash').textContent(),'35');
     assert.equal(await health(),2);
+    assert.equal(await score(),startingScore+150);
     assert.ok(checkpoint.some((v,i)=>Math.abs(v-ice[i])>30));
     await page.locator('#pause').click();
     await page.locator('#retry').click();
@@ -122,6 +127,8 @@ try{
       assert.equal(await page.locator('#title').textContent(),'Floor clear');
     };
     await solveSecond();
+    assert.equal(await page.locator('#runScore').textContent(),String(startingScore+300));
+    assert.equal(await page.locator('#highScore').textContent(),String(startingScore+300));
     assert.ok(await page.locator('#result').isVisible());
     assert.equal(await page.locator('#best').textContent(),await page.locator('#split').textContent());
     await page.waitForTimeout(220);await snap('clear');
@@ -149,6 +156,14 @@ try{
     assert.equal(await health(),2);
     assert.equal(await page.locator('#cash').textContent(),'40');
     assert.equal(await saved(),before);
+    assert.equal(await score(),startingScore+300);
+    await page.locator('#pause').click();
+    await page.locator('#reset').click();
+    await page.locator('#reset').click();
+    await page.reload();await page.waitForSelector('#cover',{state:'hidden'});
+    assert.equal(await score(),0);
+    await page.locator('#pause').click();
+    assert.equal(await page.locator('#highScore').textContent(),String(startingScore+300));
     assert.deepEqual(errors,[]);
     console.log(width,height,'ok',colors.size,'colors,',changes,'changed samples');
     await page.close();

@@ -312,3 +312,34 @@ test('Deep Dive waits for the first cast, penalizes mines and enforces the air l
   assert.equal(f.state,'lost');assert.match(f.reason,/air/);
   f.dispose();
 });
+
+test('checkpoint and floor points bank once and survive spending and restarting',()=>{
+  const s={...run(),index:15};
+  const f=new Floor(s);
+  play(f);
+  assert.equal(f.state,'checkpoint');
+  assert.equal(s.score,150);
+  f.finish('clear');
+  assert.equal(s.score,150);
+  const next=restore(JSON.stringify(s));
+  play(new Floor(next));
+  assert.equal(next.score,300);assert.equal(next.bestScore,300);
+  assert.ok(buy(next,0));
+  assert.equal(restore(JSON.stringify(next)).score,300);
+  const fresh=run(next.bestScore);
+  assert.equal(fresh.score,0);assert.equal(fresh.bestScore,300);
+  const failed=new Floor(fresh);
+  for(let i=0;i<500;i++)tick(failed,{z:1});
+  assert.equal(failed.state,'lost');assert.ok(failed.earn>0);
+  assert.equal(fresh.score,0);assert.equal(fresh.bestScore,300);
+  failed.dispose();
+});
+test('old saves credit progress only in their own campaign',()=>{
+  const old={...run(),index:25,part:1,coins:12};
+  delete old.score;delete old.bestScore;
+  assert.equal(restore(JSON.stringify(old),25).score,220);
+  const shop=restore(JSON.stringify({...old,shop:true}),25);
+  assert.equal(shop.score,320);assert.equal(shop.bestScore,320);
+  assert.equal(restore(JSON.stringify(shop),25).score,320);
+  assert.ok(restore(JSON.stringify(old)).score>shop.score);
+});
