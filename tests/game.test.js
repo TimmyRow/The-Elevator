@@ -369,3 +369,21 @@ test('old saves credit progress only in their own campaign',()=>{
   assert.equal(restore(JSON.stringify(shop),25).score,320);
   assert.ok(restore(JSON.stringify(old)).score>shop.score);
 });
+
+test('Lockdown scores the visible arc across the wrap and on both directions',()=>{
+  const f=new Floor({...run(),index:23,part:2});
+  const r=f.ride;
+  r.zone=2*Math.PI;
+  r.angle=r.halfArc-.001;
+  tick(f,{tap:true});
+  assert.equal(r.score,1);
+  r.angle=r.zone-r.halfArc+.001;
+  tick(f,{tap:true});
+  assert.equal(r.score,2);
+  assert.equal(f.p.hp,3);
+  r.angle=r.zone-r.halfArc-.001;
+  tick(f,{tap:true});
+  assert.equal(r.score,2);
+  assert.equal(f.p.hp,2);
+  f.dispose();
+});

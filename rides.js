@@ -80,7 +80,7 @@ export class Ride{
       this.star=Math.floor(Math.random()*3);
       this.swaps=series(4+k*2,()=>Math.floor(Math.random()*3));this.cue='Watch the star';
     }
-    if(m==='lock'){this.need=4+k;this.angle=-1;this.zone=1.4}
+    if(m==='lock'){this.need=4+k;this.angle=-1;this.zone=1.4;this.halfArc=.38}
     if(m==='curl'){this.y=-3.6;this.line=1.6+k*.69;this.cue='Stop the power meter'}
     if(m==='pairs'||m==='pop'||m==='order'||m==='sum'){
       const n=m==='pairs'?8+2*k:m==='pop'?9:m==='sum'?9:6+k*2;
@@ -285,12 +285,13 @@ export class Ride{
       }
     }
     if(m==='lock'){
-      this.angle+=dt*(this.score%2?-1:1)*(1.55+k*.4+this.score*.16);
+      // Judge the displayed hand before advancing or reversing it.
       if(a.tap){
-        if(Math.abs(wrapped(this.angle-this.zone))<.38){
-          this.zone=this.angle+2.65;this.point();
+        if(Math.abs(wrapped(this.angle-this.zone))<=this.halfArc){
+          this.zone=this.angle+2.65;this.delay=.22;this.point();
         }else this.f.hurt();
       }
+      this.angle+=dt*(this.score%2?-1:1)*(1.55+k*.4+this.score*.16);
     }
     if(m==='curl'){
       if(!this.launched)this.power=.5-.5*Math.cos(t*2.5);
