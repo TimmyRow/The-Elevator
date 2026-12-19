@@ -313,6 +313,32 @@ test('Deep Dive waits for the first cast, penalizes mines and enforces the air l
   f.dispose();
 });
 
+test('Deep Dive previews match actual casts, even when grazing the nearest mine',()=>{
+  const f=new Floor({...run(),index:16,part:1});
+  const r=f.ride;
+  const mine=r.items.find(o=>o.mine&&o.x===0);
+  const chest=r.items[0];
+  for(const [angle,expected] of [
+    [Math.asin((.58-.00001)/(3-mine.y)),mine],
+    [.15,undefined],
+    [.93,r.items[3]],
+    [Math.atan2(chest.x,3-chest.y),chest]
+  ]){
+    r.angle=angle;
+    const preview=r.castPath();
+    assert.equal(preview.target,expected);
+    tick(f,{tap:true});
+    for(let i=0;i<60&&r.winch>0;i++)tick(f);
+    assert.equal(r.arm,preview.length);
+    assert.equal(f.p.hp,2);
+    assert.equal(r.cargo,expected?.mine?undefined:expected);
+    for(let i=0;i<60&&r.winch;i++)tick(f);
+    assert.equal(r.winch,0);
+  }
+  assert.equal(r.score,2);
+  f.dispose();
+});
+
 test('checkpoint and floor points bank once and survive spending and restarting',()=>{
   const s={...run(),index:15};
   const f=new Floor(s);

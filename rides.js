@@ -108,6 +108,20 @@ export class Ride{
     if(m==='spot'||m==='dock')this.dest={x:0,y:m==='spot'?0:2.9};
     if(m==='dock'){this.x=-3.7;this.y=-2.7;this.inside=0}
   }
+  // Intersect the aim ray with the nearest target, including grazing shots.
+  castPath(){
+    const dx=Math.sin(this.angle),dy=Math.cos(this.angle);
+    let length=Math.min(5.1/Math.abs(dx),7.05/dy),target;
+    for(const o of this.items){
+      if(o.hit)continue;
+      const depth=3-o.y,along=o.x*dx+depth*dy,across=o.x*dy-depth*dx;
+      const radius=o.mine?.58:.72;
+      if(Math.abs(across)>radius)continue;
+      const contact=along-Math.sqrt(radius*radius-across*across);
+      if(contact>0&&contact<length){length=contact;target=o}
+    }
+    return {length,target};
+  }
   sound(type='tick'){this.f.emit(type)}
   win(){
     if(this.f.state!=='playing')return;
@@ -212,21 +226,20 @@ export class Ride{
       if(this.f.active)this.left-=dt;
       if(this.left<=0)return this.fail('Out of air.');
       if(!this.winch){
-        if(a.tap){this.winch=1;this.sound('cast')}
+        if(a.tap){this.cast=this.castPath();this.winch=1;this.sound('cast')}
         else{
           this.phase+=dt*(1.14+.25*k);
           this.angle=.93*Math.sin(this.phase);
         }
       }else if(this.winch>0){
-        this.arm+=dt*9.4;
-        const x=this.arm*Math.sin(this.angle),y=3-this.arm*Math.cos(this.angle);
-        const obj=this.items.find(o=>!o.hit&&Math.hypot(o.x-x,o.y-y)<(o.mine?.58:.72));
-        if(obj){
+        const {length,target:obj}=this.cast;
+        this.arm=Math.min(length,this.arm+dt*9.4);
+        if(this.arm===length){
           this.winch=-1;
-          if(obj.mine){
+          if(obj?.mine){
             this.f.reason='The claw hit a mine.';this.f.hurt();
-          }else{this.cargo=obj;obj.hit=true;this.sound()}
-        }else if(y< -4.05||Math.abs(x)>5.1)this.winch=-1;
+          }else if(obj){this.cargo=obj;obj.hit=true;this.sound()}
+        }
       }else{
         this.arm=Math.max(.88,this.arm-dt*7.6);
         if(this.arm===.88){

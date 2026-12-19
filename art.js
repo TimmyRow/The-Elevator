@@ -58,6 +58,6 @@ export function shadow(parent,x,z,w,d,opacity=.18){
   return obj;
 }
 export function dispose(root){
-  root.traverse(o=>{o.geometry?.dispose();o.material?.map?.dispose();o.material?.dispose()});
+  root.traverse(o=>{if(o.isInstancedMesh)o.dispose();o.geometry?.dispose();o.material?.map?.dispose();o.material?.dispose()});
   root.removeFromParent();
 }

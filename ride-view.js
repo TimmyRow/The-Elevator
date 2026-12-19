@@ -29,11 +29,22 @@ export function rideView(f){
     shape[i?'lineTo':'moveTo'](Math.cos(a)*d,Math.sin(a)*d);
   });
   const star=new T.ExtrudeGeometry(shape,{depth:.15,bevelThickness:.06,bevelSize:.05,bevelSegments:1});
-  const canvas=document.createElement('canvas');canvas.width=2;canvas.height=256;
+  const canvas=document.createElement('canvas');canvas.width=theme==='reef'?768:2;canvas.height=256;
   const ctx=canvas.getContext('2d'),gradient=ctx.createLinearGradient(0,0,0,256);
   gradient.addColorStop(0,'#'+top.toString(16).padStart(6,'0'));
   gradient.addColorStop(1,'#'+bottom.toString(16).padStart(6,'0'));
-  ctx.fillStyle=gradient;ctx.fillRect(0,0,2,256);
+  ctx.fillStyle=gradient;ctx.fillRect(0,0,canvas.width,256);
+  if(theme==='reef'){
+    const rays=ctx.createLinearGradient(0,0,0,190);
+    rays.addColorStop(0,'rgba(205,255,248,.32)');
+    rays.addColorStop(1,'rgba(144,252,250,0)');
+    ctx.fillStyle=rays;
+    for(const x of [40,120,145,260,410,452,545,672,730,829]){
+      const size=15+12*Math.sin(x);
+      ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x+size,0);
+      ctx.lineTo(x-68+size*2,190);ctx.lineTo(x-110,190);ctx.fill();
+    }
+  }
   const bg=new T.CanvasTexture(canvas);bg.colorSpace=T.SRGBColorSpace;scene.background=bg;
   // Keep meshes and text textures across frames, including when objects leave the playfield.
   const mats=new Map(),pool=[];
@@ -134,10 +145,11 @@ export function rideView(f){
     }
     const sin=Math.sin(angle),cos=Math.cos(angle);
     const x=arm*sin,y=3-arm*cos;
-    if(!winch)for(let n=1.6;n<7.9;n+=.37){
-      if(Math.abs(n*sin)>5.09||3-n*cos< -4.01)break;
-      if(r.items.some(o=>!o.hit&&Math.hypot(o.x-n*sin,o.y-3+n*cos)<.68))break;
-      dot(n*sin,3-n*cos,1.16,.037,white);
+    if(!winch){
+      const {length,target}=r.castPath();
+      const color=!target?white:target.mine?red:yellow;
+      for(let n=1.6;n<length;n+=.37)dot(n*sin,3-n*cos,1.16,.045,color);
+      if(target)halo(target.x,target.y,1.09,(target.mine?.73:.91)+.035*Math.sin(t*7),color);
     }
     line(0,3,x,y,1.23,.116,ink);
     line(0,3,x,y,1.36,.045,white);
@@ -148,6 +160,10 @@ export function rideView(f){
       line(x+s*span,y-.06,x+s*span*.72,y-.47,2.39,.12,gold);
     }
     dot(x,y+.16,2.52,.18,gold);
+    range(8,i=>{
+      const age=(t*.91+i/8)%1;
+      halo(-2-age*1.1,3.63+age*age*2+.12*Math.sin(i*9),1,.04+age*.09,0x96fbff);
+    });
     // The winch is mounted under a little research sub.
     box(-1.54,3.65,1.39,.68,.31,ink);
     box(-1.86,3.65,1.55,.16,.91,red,.2,Math.sin(t*9)*.36);

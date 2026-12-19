@@ -162,6 +162,14 @@ function slalom(scene,r){
       a.rock(gold,x,2.59,0,.102,.102,.102);
       a.box(0x8bbad9,x+.54,.022,.14,1.19,.025,.08,0,-.25);
     }
+    if(i===r.items.length-1){
+      for(const s of sides)a.cyl(navy,r.width*s,3.16,0,.066,.066,1.31,8);
+      a.box(gold,0,3.53,0,r.width*2+.34,.87,.16);
+      const tile=r.width/5;
+      for(let col=0;col<10;col++)for(const row of [-1,1]){
+        a.box((col%2)===(row>0?1:0)?navy:snow,(col-4.5)*tile,3.53+row*tile/2,.1,tile,tile,.06);
+      }
+    }
     a.mesh(root);
     const line=new Art();
     for(let j=-3;j<=3;j++)line.box(0xffffff,j*r.width*.26,.03,0,r.width*.21,.035,.18);
@@ -204,6 +212,27 @@ function tracks(scene,r){
   };
 }
 
+// Powder is a single draw call. Animate by distance so it stops on pause.
+function powder(scene,r){
+  const spray=new T.InstancedMesh(new T.OctahedronGeometry(1),new T.MeshBasicMaterial({color:0xffffff}),36);
+  const flake=new T.Object3D(),rand=rng(218);
+  const offsets=Array.from({length:spray.count},()=>[rand(),rand(),rand()]);
+  spray.frustumCulled=false;scene.add(spray);
+  return ()=>{
+    const turn=Math.abs(r.lean);
+    spray.visible=turn>.08;
+    if(!spray.visible)return;
+    offsets.forEach(([phase,width,height],i)=>{
+      const age=(phase+r.distance*.33)%1;
+      const x=r.x-Math.sign(r.lean)*(.25+age*(.5+width)*turn);
+      flake.position.set(x,.13+age*(1-age)*height*3.7*turn,.68+age*2.3);
+      flake.scale.setScalar((1-age)*(.041+.077*height)*turn);
+      flake.updateMatrix();spray.setMatrixAt(i,flake.matrix);
+    });
+    spray.instanceMatrix.needsUpdate=true;
+  };
+}
+
 export function alpineView(f){
   const r=f.ride,scene=new T.Scene(),cam=new T.PerspectiveCamera(58,1,.1,170);
   const sky=document.createElement('canvas');sky.width=2;sky.height=256;
@@ -216,7 +245,7 @@ export function alpineView(f){
   const sun=new T.DirectionalLight(0xfff6d9,1.87);sun.position.set(-7,10,5);
   scene.add(sun,new T.HemisphereLight(0xe9f7ff,0xa4beec,1.83));
   range(scene,r.round);
-  const course=resort(scene,r),gates=slalom(scene,r),player=racer(scene),mark=tracks(scene,r);
+  const course=resort(scene,r),gates=slalom(scene,r),player=racer(scene),mark=tracks(scene,r),spray=powder(scene,r);
   return {
     point(x){return {x:(x/innerWidth-.5)*11,y:0}},
     draw(renderer){
@@ -225,7 +254,7 @@ export function alpineView(f){
       cam.position.set(r.x*(portrait?.58:.38),portrait?6.35:4.27,portrait?9.4:innerHeight<510?7.68:6.95);
       cam.rotation.x=innerHeight<510?-.17:portrait?-.2:-.23;
       cam.updateProjectionMatrix();
-      course();gates();player(r);mark();
+      course();gates();player(r);mark();spray();
       renderer.clear();renderer.render(scene,cam);
     },
     dispose(){scene.background.dispose();dispose(scene)}
